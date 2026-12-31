@@ -184,4 +184,75 @@ function jpegToPng(buf) {
   const { w, h, rgb } = decodeJpeg(buf);
   return encodePng(w, h, rgb);
 }
-module.exports = { jpegToPng, decodeJpeg, encodePng };
+module.exports = { jpegToPng, decodeJpeg, encodePng, decodePng, compositeOverlay };
+
+// ---- PNG decoder (8-bit, non-interlaced, colour types 0/2/3/4/6) -> RGBA ----
+function decodePng(buf) {
+  if (!(buf[0] === 0x89 && buf[1] === 0x50 && buf[2] === 0x4E && buf[3] === 0x47)) throw new Error('not png');
+  let p = 8, w = 0, h = 0, depth = 0, ctype = 0, interlace = 0, plte = null, trns = null;
+  const idat = [];
+  while (p + 8 <= buf.length) {
+    const len = buf.readUInt32BE(p), type = buf.toString('ascii', p + 4, p + 8), data = buf.subarray(p + 8, p + 8 + len);
+    if (type === 'IHDR') { w = data.readUInt32BE(0); h = data.readUInt32BE(4); depth = data[8]; ctype = data[9]; interlace = data[12]; }
+    else if (type === 'PLTE') plte = data;
+    else if (type === 'tRNS') trns = data;
+    else if (type === 'IDAT') idat.push(data);
+    else if (type === 'IEND') break;
+    p += 12 + len;
+  }
+  if (depth !== 8 || interlace !== 0) throw new Error('unsupported png');
+  const channels = { 0: 1, 2: 3, 3: 1, 4: 2, 6: 4 }[ctype];
+  if (!channels) throw new Error('unsupported png colour type');
+  const raw = zlib.inflateSync(Buffer.concat(idat));
+  const stride = w * channels, out = Buffer.alloc(h * stride);
+  let q = 0;
+  for (let y = 0; y < h; y++) {
+    const f = raw[q++];
+    for (let x = 0; x < stride; x++) {
+      const v = raw[q + x];
+      const a = x >= channels ? out[y * stride + x - channels] : 0;
+      const b = y > 0 ? out[(y - 1) * stride + x] : 0;
+      const c = x >= channels && y > 0 ? out[(y - 1) * stride + x - channels] : 0;
+      let add = 0;
+      if (f === 1) add = a;
+      else if (f === 2) add = b;
+      else if (f === 3) add = (a + b) >> 1;
+      else if (f === 4) { const pp = a + b - c, pa = Math.abs(pp - a), pb = Math.abs(pp - b), pc = Math.abs(pp - c); add = pa <= pb && pa <= pc ? a : pb <= pc ? b : c; }
+      out[y * stride + x] = (v + add) & 255;
+    }
+    q += stride;
+  }
+  const rgba = Buffer.alloc(w * h * 4);
+  for (let i = 0, n = w * h; i < n; i++) {
+    const s = i * channels, d = i * 4;
+    if (ctype === 6) { out.copy(rgba, d, s, s + 4); }
+    else if (ctype === 2) { out.copy(rgba, d, s, s + 3); rgba[d + 3] = 255; }
+    else if (ctype === 0) { rgba[d] = rgba[d + 1] = rgba[d + 2] = out[s]; rgba[d + 3] = 255; }
+    else if (ctype === 4) { rgba[d] = rgba[d + 1] = rgba[d + 2] = out[s]; rgba[d + 3] = out[s + 1]; }
+    else { const k = out[s]; rgba[d] = plte[k * 3]; rgba[d + 1] = plte[k * 3 + 1]; rgba[d + 2] = plte[k * 3 + 2]; rgba[d + 3] = trns && k < trns.length ? trns[k] : 255; }
+  }
+  return { w, h, rgba };
+}
+
+// Draws an RGBA overlay on top of a JPEG or PNG image and returns a PNG.
+// The overlay is scaled (nearest) if its size differs from the image.
+function compositeOverlay(imgBuf, overlayPng) {
+  let w, h, rgb;
+  if (imgBuf[0] === 0x89 && imgBuf[1] === 0x50) {
+    const d = decodePng(imgBuf); w = d.w; h = d.h; rgb = Buffer.alloc(w * h * 3);
+    for (let i = 0; i < w * h; i++) { rgb[i * 3] = d.rgba[i * 4]; rgb[i * 3 + 1] = d.rgba[i * 4 + 1]; rgb[i * 3 + 2] = d.rgba[i * 4 + 2]; }
+  } else ({ w, h, rgb } = decodeJpeg(imgBuf));
+  const ov = decodePng(overlayPng);
+  const out = Buffer.from(rgb);
+  for (let y = 0; y < h; y++) {
+    const sy = ov.h === h ? y : Math.min(ov.h - 1, Math.floor(y * ov.h / h));
+    for (let x = 0; x < w; x++) {
+      const sx = ov.w === w ? x : Math.min(ov.w - 1, Math.floor(x * ov.w / w));
+      const s = (sy * ov.w + sx) * 4, al = ov.rgba[s + 3];
+      if (!al) continue;
+      const d = (y * w + x) * 3;
+      for (let k = 0; k < 3; k++) out[d + k] = al === 255 ? ov.rgba[s + k] : Math.round((ov.rgba[s + k] * al + out[d + k] * (255 - al)) / 255);
+    }
+  }
+  return encodePng(w, h, out);
+}

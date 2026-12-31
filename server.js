@@ -195,16 +195,18 @@ function contribution(posts, pythPosts) {
 
 
 // ---- Pyth Warrior avatar generator (Cloudflare Workers AI, FLUX.2 [klein] 4B, free daily allocation) ----
-const { jpegToPng } = require('./imagecodec.js');
+const { compositeOverlay } = require('./imagecodec.js');
 const CF_ACCOUNT_ID = (process.env.CF_ACCOUNT_ID || '').trim();
 const CF_AI_TOKEN = (process.env.CF_AI_TOKEN || '').trim();
 const AVATAR_MODEL = '@cf/black-forest-labs/flux-2-klein-4b';
 const AVATAR_DIR = path.join(__dirname, 'avatars');
 const STYLE_REF = path.join(__dirname, 'assets', 'warrior-style.jpg');
+// Sword cross-guard + Pyth logo cut from the original reference, drawn on top of every avatar so it always sits in front of the face.
+const GUARD_OVERLAY = fs.readFileSync(path.join(__dirname, 'assets', 'guard-overlay.png'));
 const AVATAR_DAILY_CAP = Number(process.env.AVATAR_DAILY_CAP) || 80;
 const AVATAR_IP_HOURLY = 3;
 const QUOTA_MSG = "Today's free avatar quota is used up — try again after 6:00 AM Bangladesh time (00:00 UTC)";
-const AVATAR_PROMPT = 'Image 0 is a person\'s profile picture. Image 1 shows the target art style, outfit, weapon and pose (its head area is blank on purpose). Draw the person from image 0 as the warrior in image 1: same cel-shaded anime style with bold dark outlines, same white-and-lavender baseball cap, same light grey martial-arts gi with dark belt, same orange cloth wrapping on the forearm, same huge jagged glowing purple sword resting over the shoulder with the four-pointed purple cross-guard and round Pyth "P" logo in front of the face, same swirling purple and magenta energy background. The warrior\'s head must be the person from image 0: keep their face shape, hair colour and hairstyle, skin tone, glasses, facial markings and accessories, with glowing magenta-purple eyes. Do not invent an old man\'s face. Square 1:1.';
+const AVATAR_PROMPT = "Image 0 is a person's profile picture. Image 1 shows the target art style, outfit, weapon and pose; its face area is blank on purpose, but the sword is not: the huge jagged glowing purple sword crosses diagonally in front of the face, and its four-pointed purple cross-guard with the round Pyth \"P\" logo is drawn in front of the face at exactly the position shown in image 1. Draw the person from image 0 as the warrior in image 1, in the same position and scale: same cel-shaded anime style with bold dark outlines, same white-and-lavender baseball cap, same light grey martial-arts gi with dark belt, same orange cloth wrapping on the forearm, same sword, cross-guard and logo placement, same swirling purple and magenta energy background. The head goes behind the sword: the cross-guard and the blade cover the middle of the face, and the glowing magenta-purple eyes peek out above and beside the guard. Draw only one sword and only one cross-guard. The warrior's head must be the person from image 0: keep their face shape, hair colour and hairstyle, skin tone, glasses, facial markings and accessories. Do not invent an old man's face. Square 1:1.";
 try { fs.mkdirSync(AVATAR_DIR, { recursive: true }); } catch {}
 const avatarMem = new Map();
 const avatarJobs = new Map();
@@ -216,7 +218,7 @@ try { const q = JSON.parse(fs.readFileSync(quotaFile(), 'utf8')); if (q && q.day
 function saveQuota() { try { fs.writeFileSync(quotaFile(), JSON.stringify(avatarDay)); } catch {} }
 function rollDay() { if (avatarDay.day !== utcDay()) { avatarDay = { day: utcDay(), count: 0, exhausted: false }; saveQuota(); } }
 const avatarConfigured = () => !!(CF_ACCOUNT_ID && CF_AI_TOKEN);
-const avatarFile = key => path.join(AVATAR_DIR, key + '.png');
+const avatarFile = key => path.join(AVATAR_DIR, key + '.v2.png'); // v2: guard overlay applied
 function cachedAvatar(key) {
   if (avatarMem.has(key)) return avatarMem.get(key);
   try { const b = fs.readFileSync(avatarFile(key)); avatarMem.set(key, b); return b; } catch { return null; }
@@ -259,7 +261,8 @@ async function generateAvatar(profileUrl) {
     throw Object.assign(new Error('quota'), { code: 'quota' });
   const b64 = j && j.result && j.result.image;
   if (!r.ok || !b64) throw Object.assign(new Error('generation failed (' + r.status + ')'), { code: 'cf' });
-  return jpegToPng(Buffer.from(b64, 'base64'));
+  // Always put the reference cross-guard and Pyth logo in front of the face before the PNG is cached.
+  return compositeOverlay(Buffer.from(b64, 'base64'), GUARD_OVERLAY);
 }
 
 function avatarStatus(key) {
