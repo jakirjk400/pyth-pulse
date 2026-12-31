@@ -11,7 +11,11 @@ async function sorsa(path, body) {
     headers: { ApiKey: SORSA_API_KEY, 'Content-Type': 'application/json' },
     body: body && JSON.stringify(body)
   });
-  if (!r.ok) throw new Error('Sorsa request failed (' + r.status + ')');
+  if (!r.ok) {
+    if (r.status === 404) throw new Error('X account not found. Please check the username and try again.');
+    if (r.status === 402 || r.status === 403 || r.status === 429) throw new Error('X lookup service is temporarily out of credits or rate-limited. Please try again later.');
+    throw new Error('Could not reach the X lookup service right now (' + r.status + '). Please try again.');
+  }
   return r.json();
 }
 
@@ -65,7 +69,7 @@ async function analyse(name) {
   const today = new Date().toISOString().slice(0, 10);
   const history = [...(old?.history || []).filter(h => h.date !== today), { date: today, total }].slice(-14);
   db[key] = {
-    at: Date.now(), name: user.username || name,
+    at: Date.now(), name: user.username || name, displayName: user.name || user.display_name || (old && old.displayName) || null,
     // Profile picture from the same /info response (no extra Sorsa calls), used for the Pyth Warrior avatar
     profileImage: safeProfileImage(user.profile_image_url || user.profile_image_url_https || (old && old.profileImage) || ''), followers: user.followers_count || 0,
     posts: user.tweets_count || 0, likes: Math.round(likes), sorsaScore, parts, total, badges, history,
@@ -194,37 +198,11 @@ function contribution(posts, pythPosts) {
 }
 
 
-// ---- Pyth Warrior avatar generator (Cloudflare Workers AI, FLUX.2 [klein] 4B, free daily allocation) ----
-const { jpegToPng } = require('./imagecodec.js');
-const CF_ACCOUNT_ID = (process.env.CF_ACCOUNT_ID || '').trim();
-const CF_AI_TOKEN = (process.env.CF_AI_TOKEN || '').trim();
-const AVATAR_MODEL = '@cf/black-forest-labs/flux-2-klein-4b';
-const AVATAR_DIR = path.join(__dirname, 'avatars');
-const SWORD_REF = path.join(__dirname, 'assets', 'sword-ref.jpg');
-const AVATAR_DAILY_CAP = Number(process.env.AVATAR_DAILY_CAP) || 80;
-const AVATAR_IP_HOURLY = 3;
-const QUOTA_MSG = "Today's free avatar quota is used up — try again after 6:00 AM Bangladesh time (00:00 UTC)";
-const AVATAR_PROMPT = "Use the first image as the character. Create a NEW anime warrior portrait of that exact character. Do not recreate any reference warrior, and do not swap a face onto someone else's body.\n\nIdentity comes only from the first image: keep the same face, hair, hair colour, skin, glasses, markings, accessories, species, and the colours of their clothes. Turn their own look into warrior clothing. Do not add a baseball cap. Do not dress them in a grey gi with a black belt or orange arm wraps unless those are already in the first image. Do not copy a pose where the sword lies across the face and the arms are crossed in front of the chest.\n\nThe second image is the sword they must hold: a jagged glowing purple blade with a four-pointed purple cross-guard, and the round white Pyth \"P\" logo in the middle of the sword on that guard. Show the character from the waist up in a dynamic pose, holding the sword up or out to the side so the guard and the P logo are fully visible and not hidden by the head or hands.\n\nArt style: cel-shaded anime, bold dark outlines, glowing purple eyes, intense swirling purple and magenta energy background, dramatic lighting. Square 1:1. No text except the P logo.";
-try { fs.mkdirSync(AVATAR_DIR, { recursive: true }); } catch {}
-const avatarMem = new Map();
-const avatarJobs = new Map();
-const avatarIpHits = new Map(); // ip -> timestamps of generations in the last hour
-let avatarDay = { day: '', count: 0, exhausted: false };
-const utcDay = () => new Date().toISOString().slice(0, 10);
-const quotaFile = () => path.join(AVATAR_DIR, 'quota.json');
-try { const q = JSON.parse(fs.readFileSync(quotaFile(), 'utf8')); if (q && q.day === utcDay()) avatarDay = { day: q.day, count: Number(q.count) || 0, exhausted: !!q.exhausted }; } catch {}
-function saveQuota() { try { fs.writeFileSync(quotaFile(), JSON.stringify(avatarDay)); } catch {} }
-function rollDay() { if (avatarDay.day !== utcDay()) { avatarDay = { day: utcDay(), count: 0, exhausted: false }; saveQuota(); } }
-const avatarConfigured = () => !!(CF_ACCOUNT_ID && CF_AI_TOKEN);
-const avatarFile = key => path.join(AVATAR_DIR, key + '.v3.png'); // v3: new warrior from the profile character, no overlay
-function cachedAvatar(key) {
-  if (avatarMem.has(key)) return avatarMem.get(key);
-  try { const b = fs.readFileSync(avatarFile(key)); avatarMem.set(key, b); return b; } catch { return null; }
-}
 // Only X profile-image URLs on pbs.twimg.com are ever fetched (no SSRF).
 function safeProfileImage(u) {
   if (typeof u !== 'string' || !u) return null;
-  let url; try { url = new URL(u.replace(/_normal\.(jpg|jpeg|png|webp|gif)$/i, '_400x400.$1')); } catch { return null; }
+  let url;
+  try { url = new URL(u.replace(/_normal\.(jpg|jpeg|png|webp|gif)$/i, '_400x400.$1')); } catch { return null; }
   if (url.protocol !== 'https:' || url.hostname !== 'pbs.twimg.com' || url.port || url.username || url.password) return null;
   if (!/^\/profile_images\//.test(url.pathname)) return null;
   return url.href;
@@ -243,88 +221,28 @@ async function fetchProfileImage(url) {
   return { buf, type };
 }
 
-async function generateAvatar(profileUrl) {
-  const img = await fetchProfileImage(profileUrl);
-  const fd = new FormData();
-  fd.append('prompt', AVATAR_PROMPT);
-  fd.append('width', '1024'); fd.append('height', '1024');
-  fd.append('input_image_0', new Blob([img.buf], { type: img.type }), 'profile.' + img.type.split('/')[1]);
-  fd.append('input_image_1', new Blob([fs.readFileSync(SWORD_REF)], { type: 'image/jpeg' }), 'sword.jpg');
-  const r = await fetch('https://api.cloudflare.com/client/v4/accounts/' + encodeURIComponent(CF_ACCOUNT_ID) + '/ai/run/' + AVATAR_MODEL, {
-    method: 'POST', headers: { Authorization: 'Bearer ' + CF_AI_TOKEN }, body: fd, signal: AbortSignal.timeout(90000)
-  });
-  const text = await r.text();
-  let j = null; try { j = JSON.parse(text); } catch {}
-  if (r.status === 429 || (j && Array.isArray(j.errors) && j.errors.some(e => /quota|neuron|limit|capacity/i.test(String(e && e.message)))))
-    throw Object.assign(new Error('quota'), { code: 'quota' });
-  const b64 = j && j.result && j.result.image;
-  if (!r.ok || !b64) throw Object.assign(new Error('generation failed (' + r.status + ')'), { code: 'cf' });
-  return jpegToPng(Buffer.from(b64, 'base64'));
-}
-
-function avatarStatus(key) {
-  const entry = db[key];
-  if (!entry) return { state: 'unknown' };
-  if (cachedAvatar(key)) return { state: 'ready', cached: true, image: '/api/avatar?u=' + encodeURIComponent(key) + '&image=1' };
-  if (!avatarConfigured()) return { state: 'coming_soon' };
-  if (!profileImageOf(entry)) return { state: 'refresh' };
-  rollDay();
-  if (avatarDay.exhausted || avatarDay.count >= AVATAR_DAILY_CAP) return { state: 'quota', message: QUOTA_MSG };
-  return { state: 'available', cached: false };
-}
-
-async function handleAvatar(req, res, url, send) {
+const pfpCache = new Map(); // key -> { buf, type, at }
+async function handlePfp(req, res, url, send) {
+  if (req.method !== 'GET' && req.method !== 'HEAD') return send(405, { error: 'Method not allowed' });
   const name = (url.searchParams.get('u') || '').replace(/^@/, '');
   if (!/^\w{1,15}$/.test(name)) return send(400, { error: 'Invalid username' });
   const key = name.toLowerCase();
-  if (req.method === 'GET' || req.method === 'HEAD') {
-    if (url.searchParams.get('image') === '1') {
-      const b = db[key] || cachedAvatar(key) ? cachedAvatar(key) : null;
-      if (!b) return send(404, { error: 'No avatar yet' });
-      res.writeHead(200, { 'Content-Type': 'image/png', 'Cache-Control': 'public, max-age=86400', 'X-Content-Type-Options': 'nosniff' });
-      return res.end(req.method === 'HEAD' ? undefined : b);
-    }
-    const st = avatarStatus(key);
-    return send(st.state === 'unknown' ? 404 : 200, st.state === 'unknown' ? { error: 'Check this profile first.' } : st);
-  }
-  if (req.method !== 'POST') return send(405, { error: 'Method not allowed' });
   const entry = db[key];
-  if (!entry) return send(404, { error: 'Check this profile first.' });
-  const have = cachedAvatar(key);
-  if (have) { res.writeHead(200, { 'Content-Type': 'image/png', 'Cache-Control': 'public, max-age=86400', 'X-Avatar-Cached': '1' }); return res.end(have); }
-  if (!avatarConfigured()) return send(503, { state: 'coming_soon', error: 'Pyth Warrior avatars are coming soon.' });
   const pic = profileImageOf(entry);
-  if (!pic) return send(409, { state: 'refresh', error: 'Your Pyth Warrior becomes available after this profile refreshes (each score refreshes at most once every 24 hours).' });
-  rollDay();
-  if (avatarDay.exhausted || avatarDay.count >= AVATAR_DAILY_CAP) return send(429, { state: 'quota', error: QUOTA_MSG });
-  const ip = String(req.headers['x-forwarded-for'] || req.socket.remoteAddress).split(',')[0].trim();
-  const now = Date.now();
-  const recent = (avatarIpHits.get(ip) || []).filter(t => now - t < 3600e3);
-  if (!avatarJobs.has(key) && recent.length >= AVATAR_IP_HOURLY)
-    return send(429, { state: 'ip_limit', error: 'You can create up to ' + AVATAR_IP_HOURLY + ' new Pyth Warrior avatars per hour. Please try again later.' });
+  if (!pic) return send(404, { error: 'Profile image not available' });
+  const hit = pfpCache.get(key);
+  if (hit && Date.now() - hit.at < 3600e3) {
+    res.writeHead(200, { 'Content-Type': hit.type, 'Cache-Control': 'public, max-age=3600', 'X-Content-Type-Options': 'nosniff' });
+    return res.end(req.method === 'HEAD' ? undefined : hit.buf);
+  }
   try {
-    let job = avatarJobs.get(key);
-    if (!job) {
-      recent.push(now); avatarIpHits.set(ip, recent);
-      avatarDay.count++; saveQuota();
-      job = generateAvatar(pic).then(png => {
-        avatarMem.set(key, png);
-        try { fs.writeFileSync(avatarFile(key), png); } catch {}
-        return png;
-      }).catch(e => {
-        avatarDay.count = Math.max(0, avatarDay.count - (e.code === 'quota' ? 0 : 1));
-        if (e.code === 'quota') avatarDay.exhausted = true;
-        saveQuota();
-        throw e;
-      }).finally(() => avatarJobs.delete(key));
-      avatarJobs.set(key, job);
-    }
-    const png = await job;
-    res.writeHead(200, { 'Content-Type': 'image/png', 'Cache-Control': 'public, max-age=86400' });
-    return res.end(png);
-  } catch (e) {
-    if (e.code === 'quota') return send(429, { state: 'quota', error: QUOTA_MSG });
-    return send(502, { state: 'error', error: 'Could not create the Pyth Warrior image right now. Please try again in a moment.' });
+    const img = await fetchProfileImage(pic);
+    pfpCache.set(key, { ...img, at: Date.now() });
+    if (pfpCache.size > 200) pfpCache.delete(pfpCache.keys().next().value);
+    res.writeHead(200, { 'Content-Type': img.type, 'Cache-Control': 'public, max-age=3600', 'X-Content-Type-Options': 'nosniff' });
+    return res.end(req.method === 'HEAD' ? undefined : img.buf);
+  } catch {
+    return send(404, { error: 'Profile image unavailable' });
   }
 }
 
@@ -337,30 +255,38 @@ http.createServer(async (req, res) => {
     res.writeHead(code, { 'Content-Type': type + '; charset=utf-8', 'Cache-Control': 'no-store' });
     res.end(type === 'application/json' ? JSON.stringify(data) : data);
   };
-  if (url.pathname === '/api/leaderboard')
-    {
-      // Ranked by Pyth Contribution Score; entries without it (older cache) go last, ordered by Pulse score.
-      const rows = Object.values(db).filter(u => u && u.name).map(u => {
-        const c = u.insights && u.insights.contribution;
-        return c ? { name: u.name, total: u.total, contribution: c.score, pythPosts: c.pythPosts, sampleSize: c.sampleSize, impressions: c.impressions, successful: c.successful }
-          : { name: u.name, total: u.total, contribution: null };
-      });
-      rows.sort((a, b) => {
-        if ((a.contribution === null) !== (b.contribution === null)) return a.contribution === null ? 1 : -1;
-        if (a.contribution !== null && b.contribution !== a.contribution) return b.contribution - a.contribution;
-        return (b.total || 0) - (a.total || 0);
-      });
-      return send(200, rows.slice(0, 50));
-    }
-  if (url.pathname === '/api/avatar') return handleAvatar(req, res, url, send);
+  if (url.pathname === '/api/leaderboard') {
+    const rows = Object.values(db).filter(u => u && u.name).map(u => {
+      const c = u.insights && u.insights.contribution;
+      return c ? { name: u.name, total: u.total, contribution: c.score, pythPosts: c.pythPosts, sampleSize: c.sampleSize, impressions: c.impressions, successful: c.successful }
+        : { name: u.name, total: u.total, contribution: null };
+    });
+    rows.sort((a, b) => {
+      if ((a.contribution === null) !== (b.contribution === null)) return a.contribution === null ? 1 : -1;
+      if (a.contribution !== null && b.contribution !== a.contribution) return b.contribution - a.contribution;
+      return (b.total || 0) - (a.total || 0);
+    });
+    return send(200, rows.slice(0, 50));
+  }
+  if (url.pathname === '/api/avatar') {
+    return send(410, { error: 'AI avatar generation has been disabled.' });
+  }
+  if (url.pathname === '/api/pfp') {
+    return handlePfp(req, res, url, send);
+  }
   if (url.pathname === '/api/profile') {
     const name = (url.searchParams.get('u') || '').replace(/^@/, '');
     if (!/^\w{1,15}$/.test(name)) return send(400, { error: 'Invalid username' });
     const ip = String(req.headers['x-forwarded-for'] || req.socket.remoteAddress).split(',')[0].trim(), count = (hits.get(ip) || 0) + 1;
     hits.set(ip, count);
     if (count > 20) return send(429, { error: 'Too many requests. Try again later.' });
-    try { const prof = await analyse(name); return send(200, { ...prof, avatar: avatarStatus(name.toLowerCase()) }); }
-    catch (e) { return send(502, { error: e.message }); }
+    try {
+      const prof = await analyse(name);
+      const pic = profileImageOf(prof);
+      return send(200, { ...prof, profileImage: pic });
+    } catch (e) {
+      return send(502, { error: e.message });
+    }
   }
   if ((req.method === 'GET' || req.method === 'HEAD') && !url.pathname.startsWith('/api/') && serveStatic(url.pathname, res)) return;
   send(404, { error: 'Not found' });

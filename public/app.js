@@ -42,6 +42,7 @@ const BADGES = {
 
 const fmt = n => Number(n || 0).toLocaleString('en-US');
 const initials = name => (name || '?').replace(/[^a-z0-9]/gi, '').slice(0, 2).toUpperCase() || '?';
+const hiResPfp = u => (typeof u === 'string' && u) ? u.replace(/_normal\.(jpg|jpeg|png|webp|gif)$/i, '_400x400.$1') : null;
 function tier(t) {
   if (t >= 85) return 'Exceptional';
   if (t >= 70) return 'Strong';
@@ -69,10 +70,13 @@ function toast(msg) {
   el.textContent = msg;
   el.classList.add('show');
   clearTimeout(toastTimer);
-  toastTimer = setTimeout(() => el.classList.remove('show'), 2400);
+  toastTimer = setTimeout(() => el.classList.remove('show'), 2500);
 }
 
-// ---- Mobile drawer ----
+// Track latest leaderboard ranks for scorecard badge & downloaded PNG
+const rankMap = new Map();
+
+// ---- Mobile nav ----
 const menuBtn = $('#menuBtn'), drawer = $('#mobileDrawer');
 if (menuBtn && drawer) {
   menuBtn.addEventListener('click', () => {
@@ -89,99 +93,16 @@ if (menuBtn && drawer) {
 if (!reduceMotion && 'IntersectionObserver' in window) {
   const io = new IntersectionObserver(entries => {
     entries.forEach(en => { if (en.isIntersecting) { en.target.classList.add('is-visible'); io.unobserve(en.target); } });
-  }, { threshold: 0.1 });
+  }, { threshold: 0.08 });
   $$('.reveal').forEach(el => io.observe(el));
 } else {
   $$('.reveal').forEach(el => el.classList.add('is-visible'));
 }
 
-// ---- Interactive Scoring Timeline ----
-const PILLARS = [
-  { weight: '35%', tag: 'PILLAR 01 · AI EVALUATION', title: 'CONTENT QUALITY', desc: 'AI rates recent original posts for originality, factual clarity and usefulness to the Pyth community. Pure retweets are excluded so your own voice drives the score.' },
-  { weight: '25%', tag: 'PILLAR 02 · AUDIENCE SIGNAL', title: 'ENGAGEMENT RATE', desc: 'Measures likes, replies and reposts relative to views across recent original posts — rewarding real conversation rather than passive follower counts.' },
-  { weight: '20%', tag: 'PILLAR 03 · REPUTATION GRAPH', title: 'SORSA STRENGTH', desc: "Pulls the account's public Sorsa reputation score and scales it logarithmically to 0–100, balancing rising voices alongside established Pyth builders." },
-  { weight: '20%', tag: 'PILLAR 04 · ECOSYSTEM FOCUS', title: 'PYTH LOYALTY', desc: 'Tracks the share of recent original posts referencing Pyth, $PYTH, @PythNetwork or Pythenians. Hitting 40%+ unlocks the Pyth Loyalist badge.' }
-];
-let curPillar = 0;
-function setPillar(idx) {
-  curPillar = (idx + PILLARS.length) % PILLARS.length;
-  const p = PILLARS[curPillar];
-  $('#tpWeight').textContent = p.weight;
-  $('#tpTag').textContent = p.tag;
-  $('#tpTitle').textContent = p.title;
-  $('#tpDesc').textContent = p.desc;
-  $('#tpCount').textContent = '0' + (curPillar + 1) + ' / 0' + PILLARS.length;
-  $$('.tl-node').forEach((n, i) => {
-    const on = i === curPillar;
-    n.classList.toggle('is-active', on);
-    n.setAttribute('aria-selected', String(on));
-  });
-}
-$$('.tl-node').forEach(n => n.addEventListener('click', () => setPillar(Number(n.dataset.pillar))));
-$('#tpPrev')?.addEventListener('click', () => setPillar(curPillar - 1));
-$('#tpNext')?.addEventListener('click', () => setPillar(curPillar + 1));
-
-// ---- Interactive FAQ / Layers Case Files ----
-const FAQS = [
-  {
-    pill: 'CASE 01', cat: 'DATA SOURCES & PRIVACY',
-    title: 'Where does the data come from?',
-    body: 'Pyth Pulse reads only public X profile metadata, recent original posts and public Sorsa reputation scores. No wallet connection, no X login and no private permissions are ever requested.',
-    metrics: [['100% Public', 'DATA SOURCES'], ['Zero Login', 'NO WALLET OR OAUTH'], ['Sorsa + AI', 'SCORING ENGINE']]
-  },
-  {
-    pill: 'CASE 02', cat: 'LEADERBOARD METHODOLOGY',
-    title: 'How is Pyth Contribution ranked?',
-    body: 'The leaderboard ranks accounts by Pyth Contribution Score — combining how many Pyth posts you publish, total impressions on those Pyth posts, and how many breakout successful tweets you hit.',
-    metrics: [['Pyth Posts', 'CONSISTENCY'], ['Impressions', 'TOTAL PYTH REACH'], ['Breakouts', 'SUCCESSFUL TWEETS']]
-  },
-  {
-    pill: 'CASE 03', cat: 'AUTOMATIC ARTWORK ENGINE',
-    title: 'How does the Warrior banner work?',
-    body: 'Every time you check a profile, Pyth Pulse automatically requests a custom anime Pyth Warrior banner built from that account’s profile character — complete with the purple Pyth blade — and sets it as the scorecard background with one-click download.',
-    metrics: ['Auto-Forged', 'Free Daily Cap', 'PNG Download'].map((v, i) => [v, ['ON PROFILE LOAD', 'CLOUDFLARE AI', 'ONE-CLICK SAVE'][i]])
-  },
-  {
-    pill: 'CASE 04', cat: 'CACHE & FRESHNESS',
-    title: 'How often do scores refresh?',
-    body: 'Each checked account is cached for 24 hours so repeated visits load instantaneously without burning API credits. After 24 hours, checking the username again pulls a fresh snapshot and appends to your 14-day history chart.',
-    metrics: [['24 Hours', 'CACHE WINDOW'], ['14 Days', 'HISTORY CHART'], ['Instant', 'CACHED LOADS']]
-  },
-  {
-    pill: 'CASE 05', cat: 'COMMUNITY DISCLAIMER',
-    title: 'Is this affiliated with Pyth Network?',
-    body: 'No. Pyth Pulse is an independent, community-made tool built by @JACK__400 for Pythians. It is not affiliated with, funded by, or officially endorsed by Pyth Network or the Pyth Data Association.',
-    metrics: [['Community', 'BUILT BY @JACK__400'], ['Independent', 'NOT OFFICIAL PYTH'], ['Open Signal', 'FOR PYTHIANS']]
-  }
-];
-let curFaq = 0;
-function setFaq(idx) {
-  curFaq = (idx + FAQS.length) % FAQS.length;
-  const f = FAQS[curFaq];
-  $('#casePill').textContent = f.pill;
-  $('#caseCat').textContent = f.cat;
-  $('#caseTitle').textContent = f.title;
-  $('#caseBody').textContent = f.body;
-  $('#caseCount').textContent = '0' + (curFaq + 1) + ' / 0' + FAQS.length;
-  const mBox = $('#caseMetrics');
-  mBox.replaceChildren(...f.metrics.map(([val, lbl]) => h('div', { class: 'cm-cell' }, h('strong', { text: val }), h('span', { text: lbl }))));
-  $$('#caseDots span').forEach((d, i) => d.classList.toggle('is-on', i === curFaq));
-  $$('.layer-item').forEach((btn, i) => {
-    const on = i === curFaq;
-    btn.classList.toggle('is-active', on);
-    btn.setAttribute('aria-selected', String(on));
-    const tag = btn.querySelector('.li-tag');
-    if (tag) tag.textContent = on ? 'SELECTED' : 'OPEN';
-  });
-}
-$$('.layer-item').forEach(btn => btn.addEventListener('click', () => setFaq(Number(btn.dataset.faq))));
-$('#casePrev')?.addEventListener('click', () => setFaq(curFaq - 1));
-$('#caseNext')?.addEventListener('click', () => setFaq(curFaq + 1));
-
-// ---- Score Ring & Chart ----
+// ---- Score Ring & History Chart ----
 function ring(score) {
-  const r = 54, C = 2 * Math.PI * r;
-  const s = svg(`<svg viewBox="0 0 132 132" aria-hidden="true"><defs><linearGradient id="rg" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="#9b5cff"/><stop offset="55%" stop-color="#c2478f"/><stop offset="100%" stop-color="#f7841f"/></linearGradient></defs><circle class="ring-bg" cx="66" cy="66" r="${r}"/><circle class="ring-fg" cx="66" cy="66" r="${r}" stroke-dasharray="${C.toFixed(1)}" stroke-dashoffset="${C.toFixed(1)}"/></svg>`);
+  const r = 56, C = 2 * Math.PI * r;
+  const s = svg(`<svg viewBox="0 0 136 136" aria-hidden="true"><defs><linearGradient id="rg" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="#9366f9"/><stop offset="65%" stop-color="#c4b0ff"/><stop offset="100%" stop-color="#2ee8a5"/></linearGradient></defs><circle class="ring-bg" cx="68" cy="68" r="${r}"/><circle class="ring-fg" cx="68" cy="68" r="${r}" stroke-dasharray="${C.toFixed(1)}" stroke-dashoffset="${C.toFixed(1)}"/></svg>`);
   const fg = s.querySelector('.ring-fg');
   const num = h('b', { text: reduceMotion ? String(score) : '0' });
   const box = h('div', { class: 'ring', role: 'img', 'aria-label': 'Pulse score ' + score + ' out of 100' },
@@ -211,11 +132,11 @@ function chart(history) {
   const ns = 'http://www.w3.org/2000/svg';
   const add = (tag, attrs, text) => { const e = document.createElementNS(ns, tag); for (const [k, v] of Object.entries(attrs)) e.setAttribute(k, v); if (text !== undefined) e.textContent = text; s.append(e); return e; };
   const defs = document.createElementNS(ns, 'defs');
-  defs.innerHTML = '<linearGradient id="cg" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#7b3fd4" stop-opacity=".45"/><stop offset="100%" stop-color="#7b3fd4" stop-opacity="0"/></linearGradient><linearGradient id="cl" x1="0" x2="1"><stop offset="0%" stop-color="#9b5cff"/><stop offset="100%" stop-color="#f7841f"/></linearGradient>';
+  defs.innerHTML = '<linearGradient id="cg" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#9366f9" stop-opacity=".4"/><stop offset="100%" stop-color="#9366f9" stop-opacity="0"/></linearGradient><linearGradient id="cl" x1="0" x2="1"><stop offset="0%" stop-color="#9366f9"/><stop offset="100%" stop-color="#2ee8a5"/></linearGradient>';
   s.append(defs);
   const y = v => pt + (1 - v / 100) * (H - pt - pb);
   [0, 25, 50, 75, 100].forEach(v => {
-    add('line', { x1: pl, x2: W - pr, y1: y(v), y2: y(v), stroke: 'rgba(242,236,226,.08)' });
+    add('line', { x1: pl, x2: W - pr, y1: y(v), y2: y(v), stroke: 'rgba(196,176,255,.09)' });
     add('text', { x: pl - 8, y: y(v) + 4, 'text-anchor': 'end' }, String(v));
   });
   if (!data.length) { add('text', { x: W / 2, y: H / 2, 'text-anchor': 'middle' }, 'No history yet'); return s; }
@@ -233,145 +154,378 @@ function chart(history) {
     }
   }
   pts.forEach((p, i) => {
-    add('circle', { cx: p[0], cy: p[1], r: 5.5, fill: '#0d0b09', stroke: '#f7841f', 'stroke-width': '2.5' });
-    add('text', { x: p[0], y: p[1] - 12, 'text-anchor': 'middle', fill: '#f2ece2', 'font-weight': '600' }, String(data[i].total));
+    add('circle', { cx: p[0], cy: p[1], r: 5.5, fill: '#07040e', stroke: '#2ee8a5', 'stroke-width': '2.5' });
+    add('text', { x: p[0], y: p[1] - 12, 'text-anchor': 'middle', fill: '#f7f5ff', 'font-weight': '700' }, String(data[i].total));
     const lbl = (data[i].date || '').slice(5).replace('-', '/');
     if (n <= 7 || i % 2 === 0 || i === n - 1) add('text', { x: p[0], y: H - 6, 'text-anchor': 'middle' }, lbl);
   });
   return s;
 }
 
+// ---- 1080x1080 DESIGNED SCORE CARD PNG GENERATOR (CLIENT-SIDE CANVAS, CORS-SAFE VIA /api/pfp) ----
+function loadImg(src) {
+  return new Promise(resolve => {
+    if (!src) return resolve(null);
+    const im = new Image();
+    im.crossOrigin = 'anonymous';
+    im.onload = () => resolve(im);
+    im.onerror = () => resolve(null);
+    im.src = src;
+  });
+}
+
+function roundRect(ctx, x, y, w, h, r) {
+  ctx.beginPath();
+  ctx.moveTo(x + r, y);
+  ctx.arcTo(x + w, y, x + w, y + h, r);
+  ctx.arcTo(x + w, y + h, x, y + h, r);
+  ctx.arcTo(x, y + h, x, y, r);
+  ctx.arcTo(x, y, x + w, y, r);
+  ctx.closePath();
+}
+
+async function generateScoreCardBlob(d) {
+  try { await document.fonts.ready; } catch {}
+  const W = 1080, H = 1080;
+  const c = document.createElement('canvas');
+  c.width = W; c.height = H;
+  const ctx = c.getContext('2d');
+
+  const [logoImg, pfpImg] = await Promise.all([
+    loadImg('/pyth-logo.png'),
+    d.profileImage ? loadImg('/api/pfp?u=' + encodeURIComponent(d.name)) : Promise.resolve(null)
+  ]);
+
+  // 1. Deep Cosmic Pyth Night Base
+  const bgGrad = ctx.createLinearGradient(0, 0, W, H);
+  bgGrad.addColorStop(0, '#07040e');
+  bgGrad.addColorStop(0.55, '#110a24');
+  bgGrad.addColorStop(1, '#080512');
+  ctx.fillStyle = bgGrad;
+  ctx.fillRect(0, 0, W, H);
+
+  // Subtle blurred real X profile picture ambient wash at top
+  if (pfpImg) {
+    ctx.save();
+    ctx.globalAlpha = 0.16;
+    ctx.filter = 'blur(48px)';
+    ctx.drawImage(pfpImg, -60, -80, W + 120, 620);
+    ctx.restore();
+  }
+
+  // Ambient purple & mint radial glows
+  const g1 = ctx.createRadialGradient(180, 160, 20, 180, 160, 480);
+  g1.addColorStop(0, 'rgba(147, 102, 249, 0.34)');
+  g1.addColorStop(1, 'rgba(147, 102, 249, 0)');
+  ctx.fillStyle = g1; ctx.fillRect(0, 0, W, H);
+
+  const g2 = ctx.createRadialGradient(920, 860, 20, 920, 860, 420);
+  g2.addColorStop(0, 'rgba(46, 232, 165, 0.2)');
+  g2.addColorStop(1, 'rgba(46, 232, 165, 0)');
+  ctx.fillStyle = g2; ctx.fillRect(0, 0, W, H);
+
+  // Subtle telemetry grid
+  ctx.strokeStyle = 'rgba(196, 176, 255, 0.05)';
+  ctx.lineWidth = 1;
+  for (let gx = 54; gx < W; gx += 72) { ctx.beginPath(); ctx.moveTo(gx, 0); ctx.lineTo(gx, H); ctx.stroke(); }
+  for (let gy = 54; gy < H; gy += 72) { ctx.beginPath(); ctx.moveTo(0, gy); ctx.lineTo(W, gy); ctx.stroke(); }
+
+  // Outer card frame
+  roundRect(ctx, 36, 36, W - 72, H - 72, 34);
+  ctx.strokeStyle = 'rgba(196, 176, 255, 0.22)';
+  ctx.lineWidth = 2;
+  ctx.stroke();
+
+  // 2. Top Brand Bar
+  if (logoImg) {
+    ctx.save();
+    roundRect(ctx, 78, 76, 54, 54, 14);
+    ctx.clip();
+    ctx.drawImage(logoImg, 78, 76, 54, 54);
+    ctx.restore();
+  }
+  ctx.fillStyle = '#f7f5ff';
+  ctx.font = '800 30px "Syne", sans-serif';
+  ctx.fillText('PYTH PULSE', 148, 108);
+  ctx.fillStyle = '#c4b0ff';
+  ctx.font = '600 15px "JetBrains Mono", monospace';
+  ctx.fillText('COMMUNITY X SCORECARD', 148, 130);
+
+  // Leaderboard rank pill (top-right)
+  const rank = rankMap.get(String(d.name || '').toLowerCase());
+  const pillText = rank ? 'LEADERBOARD #' + rank : 'VERIFIED SIGNAL';
+  ctx.font = '700 17px "JetBrains Mono", monospace';
+  const pw = ctx.measureText(pillText).width + 40;
+  roundRect(ctx, W - 78 - pw, 82, pw, 44, 22);
+  ctx.fillStyle = rank ? 'rgba(46, 232, 165, 0.16)' : 'rgba(147, 102, 249, 0.22)';
+  ctx.fill();
+  ctx.strokeStyle = rank ? 'rgba(46, 232, 165, 0.55)' : 'rgba(196, 176, 255, 0.45)';
+  ctx.lineWidth = 1.5;
+  ctx.stroke();
+  ctx.fillStyle = rank ? '#2ee8a5' : '#e6dafe';
+  ctx.fillText(pillText, W - 78 - pw + 20, 110);
+
+  // Divider
+  ctx.strokeStyle = 'rgba(196, 176, 255, 0.14)';
+  ctx.beginPath(); ctx.moveTo(78, 162); ctx.lineTo(W - 78, 162); ctx.stroke();
+
+  // 3. Identity Block (Real X Profile Picture + Display Name + @handle + Tier)
+  const avX = 78, avY = 198, avSize = 148;
+  const ringGrad = ctx.createLinearGradient(avX, avY, avX + avSize, avY + avSize);
+  ringGrad.addColorStop(0, '#9366f9');
+  ringGrad.addColorStop(1, '#2ee8a5');
+  roundRect(ctx, avX - 4, avY - 4, avSize + 8, avSize + 8, 36);
+  ctx.fillStyle = ringGrad;
+  ctx.fill();
+
+  ctx.save();
+  roundRect(ctx, avX, avY, avSize, avSize, 32);
+  ctx.clip();
+  if (pfpImg) {
+    ctx.drawImage(pfpImg, avX, avY, avSize, avSize);
+  } else {
+    ctx.fillStyle = '#241545';
+    ctx.fillRect(avX, avY, avSize, avSize);
+    ctx.fillStyle = '#e6dafe';
+    ctx.font = '800 54px "Syne", sans-serif';
+    ctx.textAlign = 'center';
+    ctx.fillText(initials(d.name), avX + avSize / 2, avY + avSize / 2 + 18);
+    ctx.textAlign = 'left';
+  }
+  ctx.restore();
+
+  const tx = avX + avSize + 34;
+  const hasDisp = !!(d.displayName && d.displayName.trim() && d.displayName.trim().toLowerCase() !== d.name.toLowerCase());
+  ctx.fillStyle = '#ffffff';
+  ctx.font = '800 46px "Plus Jakarta Sans", sans-serif';
+  ctx.fillText((hasDisp ? d.displayName.trim() : '@' + d.name).slice(0, 22), tx, avY + (hasDisp ? 52 : 68));
+  if (hasDisp) {
+    ctx.fillStyle = '#c4b0ff';
+    ctx.font = '600 23px "JetBrains Mono", monospace';
+    ctx.fillText('@' + d.name, tx, avY + 92);
+  }
+
+  const total = Number(d.total) || 0;
+  const tLabel = tier(total).toUpperCase() + ' TIER';
+  ctx.font = '700 16px "JetBrains Mono", monospace';
+  const tw = ctx.measureText(tLabel).width + 32;
+  roundRect(ctx, tx, avY + 114, tw, 36, 18);
+  ctx.fillStyle = 'rgba(46, 232, 165, 0.16)';
+  ctx.fill();
+  ctx.strokeStyle = 'rgba(46, 232, 165, 0.5)';
+  ctx.stroke();
+  ctx.fillStyle = '#2ee8a5';
+  ctx.fillText(tLabel, tx + 16, avY + 138);
+
+  // 4. Centerpiece: Pulse Score Ring + 4 Pillar Bars
+  roundRect(ctx, 78, 386, W - 156, 336, 26);
+  ctx.fillStyle = 'rgba(19, 13, 36, 0.85)';
+  ctx.fill();
+  ctx.strokeStyle = 'rgba(196, 176, 255, 0.16)';
+  ctx.lineWidth = 1.5;
+  ctx.stroke();
+
+  const cx = 258, cy = 554, rad = 112;
+  ctx.beginPath(); ctx.arc(cx, cy, rad, 0, Math.PI * 2);
+  ctx.strokeStyle = 'rgba(196, 176, 255, 0.14)'; ctx.lineWidth = 22; ctx.stroke();
+
+  const arcGrad = ctx.createLinearGradient(cx - rad, cy - rad, cx + rad, cy + rad);
+  arcGrad.addColorStop(0, '#9366f9');
+  arcGrad.addColorStop(0.55, '#c4b0ff');
+  arcGrad.addColorStop(1, '#2ee8a5');
+  ctx.beginPath();
+  ctx.arc(cx, cy, rad, -Math.PI / 2, -Math.PI / 2 + (Math.max(0, Math.min(100, total)) / 100) * Math.PI * 2);
+  ctx.strokeStyle = arcGrad; ctx.lineWidth = 22; ctx.lineCap = 'round'; ctx.stroke();
+
+  ctx.textAlign = 'center';
+  ctx.fillStyle = '#ffffff';
+  ctx.font = '800 86px "Plus Jakarta Sans", sans-serif';
+  ctx.fillText(String(total), cx, cy + 22);
+  ctx.fillStyle = '#c4b0ff';
+  ctx.font = '700 18px "JetBrains Mono", monospace';
+  ctx.fillText('PULSE SCORE', cx, cy + 56);
+  ctx.textAlign = 'left';
+
+  // 4 Pillar bars on right
+  const bx = 436, bw = 520;
+  let by = 434;
+  for (const [label, meta] of Object.entries(CATS)) {
+    const val = d.parts && d.parts[label] !== null && d.parts[label] !== undefined ? Number(d.parts[label]) : 0;
+    ctx.fillStyle = '#f7f5ff';
+    ctx.font = '700 20px "Plus Jakarta Sans", sans-serif';
+    ctx.fillText(label, bx, by);
+    ctx.fillStyle = 'rgba(247,245,255,0.48)';
+    ctx.font = '500 15px "JetBrains Mono", monospace';
+    ctx.fillText(meta.w + '%', bx + 210, by);
+    ctx.textAlign = 'right';
+    ctx.fillStyle = '#2ee8a5';
+    ctx.font = '700 22px "JetBrains Mono", monospace';
+    ctx.fillText(String(val), bx + bw, by);
+    ctx.textAlign = 'left';
+
+    roundRect(ctx, bx, by + 12, bw, 14, 7);
+    ctx.fillStyle = 'rgba(196, 176, 255, 0.12)';
+    ctx.fill();
+
+    const fw = Math.max(12, (Math.max(0, Math.min(100, val)) / 100) * bw);
+    const barG = ctx.createLinearGradient(bx, 0, bx + bw, 0);
+    barG.addColorStop(0, '#7142cf');
+    barG.addColorStop(0.6, '#9366f9');
+    barG.addColorStop(1, '#2ee8a5');
+    roundRect(ctx, bx, by + 12, fw, 14, 7);
+    ctx.fillStyle = barG;
+    ctx.fill();
+
+    by += 68;
+  }
+
+  // 5. Bottom 4-Stat Telemetry Row
+  const ins = d.insights || {};
+  const contrib = ins.contribution || {};
+  const stats = [
+    [ins.pythPosts !== undefined ? fmt(ins.pythPosts) : '—', 'PYTH POSTS'],
+    [(contrib.impressions ?? ins.pythViews) !== null && (contrib.impressions ?? ins.pythViews) !== undefined ? fmt(contrib.impressions ?? ins.pythViews) : '—', 'PYTH IMPRESSIONS'],
+    [contrib.successful !== undefined ? fmt(contrib.successful) : '—', 'SUCCESSFUL POSTS'],
+    [fmt(d.followers), 'FOLLOWERS']
+  ];
+  const sw = (W - 156 - 42) / 4;
+  stats.forEach(([val, lbl], i) => {
+    const sx = 78 + i * (sw + 14), sy = 752;
+    roundRect(ctx, sx, sy, sw, 146, 20);
+    ctx.fillStyle = 'rgba(19, 13, 36, 0.9)';
+    ctx.fill();
+    ctx.strokeStyle = i === 0 ? 'rgba(46, 232, 165, 0.35)' : 'rgba(196, 176, 255, 0.16)';
+    ctx.lineWidth = 1.5;
+    ctx.stroke();
+
+    ctx.fillStyle = '#ffffff';
+    ctx.font = '800 36px "Plus Jakarta Sans", sans-serif';
+    ctx.fillText(val, sx + 20, sy + 72);
+    ctx.fillStyle = '#c4b0ff';
+    ctx.font = '600 13px "JetBrains Mono", monospace';
+    ctx.fillText(lbl, sx + 20, sy + 108);
+  });
+
+  // 6. Footer Bar
+  ctx.strokeStyle = 'rgba(196, 176, 255, 0.14)';
+  ctx.beginPath(); ctx.moveTo(78, 944); ctx.lineTo(W - 78, 944); ctx.stroke();
+
+  ctx.fillStyle = '#2ee8a5';
+  ctx.font = '700 20px "JetBrains Mono", monospace';
+  ctx.fillText('pyth-pulse.onrender.com', 78, 992);
+
+  ctx.textAlign = 'right';
+  ctx.fillStyle = 'rgba(247, 245, 255, 0.56)';
+  ctx.font = '500 16px "Plus Jakarta Sans", sans-serif';
+  ctx.fillText('Community-made by @JACK__400 · Not affiliated with Pyth Network', W - 78, 992);
+  ctx.textAlign = 'left';
+
+  return new Promise(resolve => c.toBlob(b => resolve(b), 'image/png'));
+}
+
 function cleanPost(t) {
   return String(t || '').replace(/https?:\/\/pbs\.twimg\.com\/\S+/g, '[image]').replace(/\n{3,}/g, '\n\n').trim();
 }
 
-let activeBlobUrl = null;
-let avatarReqSeq = 0;
-
 function renderResult(d) {
-  if (activeBlobUrl) { URL.revokeObjectURL(activeBlobUrl); activeBlobUrl = null; }
-  const seq = ++avatarReqSeq;
   const name = d.name;
+  const hasDisplayName = !!(d.displayName && d.displayName.trim() && d.displayName.trim().toLowerCase() !== name.toLowerCase());
+  const displayName = hasDisplayName ? d.displayName.trim() : '@' + name;
   const total = Number(d.total) || 0;
+  const pfpUrl = hiResPfp(d.profileImage);
+  const rank = rankMap.get(String(name).toLowerCase());
   const shareUrl = location.origin + '/?u=' + encodeURIComponent(name);
   const shareText = '@' + name + ' scored ' + total + '/100 (' + tier(total) + ') on Pyth Pulse — check your Pyth community scorecard:';
 
-  // ---- Warrior Background Result Hero ----
-  const fallbackImg = d.profileImage ? h('img', { class: 'wh-bg-fallback', src: d.profileImage, alt: '', referrerpolicy: 'no-referrer' }) : null;
-  const warriorImg = h('img', { class: 'wh-bg-warrior', alt: '' });
-  const shimmer = h('div', { class: 'wh-shimmer', 'aria-hidden': 'true' });
-  const genIndicator = h('span', { class: 'wh-gen-dot', text: 'Forging Warrior banner…' });
-  genIndicator.hidden = true;
+  // ---- Result Hero Card (Real X Profile Picture Only!) ----
+  const bgLayer = pfpUrl
+    ? h('div', { class: 'ph-bg', 'aria-hidden': 'true' }, h('img', { src: pfpUrl, alt: '', referrerpolicy: 'no-referrer' }))
+    : null;
 
-  let currentWarriorUrl = null;
-  const dlBtn = h('a', {
-    class: 'ghost-pill',
-    href: '#',
-    download: 'pyth-warrior-' + name.toLowerCase() + '.png',
-    onclick: e => { if (!currentWarriorUrl) e.preventDefault(); }
-  }, svg(ICONS.download), h('span', { text: 'Download' }));
-  dlBtn.hidden = true;
+  const avInner = h('div', { class: 'ph-avatar-in' });
+  if (pfpUrl) {
+    avInner.append(h('img', {
+      src: pfpUrl, alt: '@' + name + ' profile picture', referrerpolicy: 'no-referrer',
+      onerror: e => { e.target.remove(); avInner.textContent = initials(name); }
+    }));
+  } else {
+    avInner.textContent = initials(name);
+  }
 
-  const shareBtn = h('a', {
-    class: 'ivory-pill pill-sm',
-    href: 'https://x.com/intent/tweet?text=' + encodeURIComponent(shareText) + '&url=' + encodeURIComponent(shareUrl),
-    target: '_blank', rel: 'noopener'
-  }, svg(ICONS.x), h('span', { text: 'Share on X' }));
+  const dlBtn = h('button', {
+    class: 'btn-primary btn-sm', type: 'button', id: 'dlCardBtn',
+    onclick: async () => {
+      dlBtn.disabled = true;
+      const lbl = dlBtn.querySelector('span');
+      const prev = lbl.textContent;
+      lbl.textContent = 'Rendering PNG…';
+      try {
+        const blob = await generateScoreCardBlob(d);
+        if (!blob) throw new Error('Could not render score card');
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = 'pyth-pulse-' + name.toLowerCase() + '.png';
+        document.body.append(a);
+        a.click();
+        a.remove();
+        setTimeout(() => URL.revokeObjectURL(url), 4000);
+        toast('Score card downloaded (1080×1080 PNG)');
+      } catch {
+        toast('Could not generate score card');
+      } finally {
+        lbl.textContent = prev;
+        dlBtn.disabled = false;
+      }
+    }
+  }, svg(ICONS.download), h('span', { text: 'Download Card' }));
 
   const copyBtn = h('button', {
-    class: 'ghost-pill', type: 'button',
+    class: 'btn-ghost btn-sm', type: 'button',
     onclick: async () => {
       try { await navigator.clipboard.writeText(shareUrl); toast('Scorecard link copied'); }
       catch { toast(shareUrl); }
     }
-  }, svg(ICONS.link), h('span', { text: 'Copy link' }));
+  }, svg(ICONS.link), h('span', { text: 'Copy Link' }));
 
-  const pfpEl = h('div', { class: 'wh-pfp' },
-    d.profileImage
-      ? h('img', { src: d.profileImage, alt: '@' + name, referrerpolicy: 'no-referrer', onerror: e => { e.target.remove(); pfpEl.textContent = initials(name); } })
-      : initials(name)
-  );
+  const shareBtn = h('a', {
+    class: 'btn-ghost btn-sm',
+    href: 'https://x.com/intent/tweet?text=' + encodeURIComponent(shareText) + '&url=' + encodeURIComponent(shareUrl),
+    target: '_blank', rel: 'noopener'
+  }, svg(ICONS.x), h('span', { text: 'Share on X' }));
 
-  const hero = h('article', { class: 'warrior-hero' },
-    h('div', { class: 'wh-bg-layer', 'aria-hidden': 'true' }, fallbackImg, warriorImg, shimmer),
-    h('div', { class: 'wh-scrim', 'aria-hidden': 'true' }),
-    h('div', { class: 'wh-content' },
-      h('div', { class: 'wh-top' },
-        h('div', { class: 'wh-identity' },
-          pfpEl,
-          h('div', {},
-            h('div', { class: 'wh-handle-row' },
-              h('h2', { class: 'wh-name' }, h('a', { href: 'https://x.com/' + encodeURIComponent(name), target: '_blank', rel: 'noopener', text: '@' + name })),
-              h('span', { class: 'tier-pill', text: tier(total) })
+  const hero = h('article', { class: 'profile-hero' },
+    bgLayer,
+    h('div', { class: 'ph-scrim', 'aria-hidden': 'true' }),
+    h('div', { class: 'ph-content' },
+      h('div', { class: 'ph-top' },
+        h('div', { class: 'ph-user' },
+          h('div', { class: 'ph-avatar' }, avInner),
+          h('div', { class: 'ph-names' },
+            h('h2', { class: 'ph-display', text: displayName }),
+            h('div', { class: 'ph-handle-line' },
+              h('a', { class: 'ph-handle', href: 'https://x.com/' + encodeURIComponent(name), target: '_blank', rel: 'noopener', text: hasDisplayName ? '@' + name : 'x.com/' + name }),
+              h('span', { class: 'tier-badge', text: tier(total) }),
+              rank ? h('span', { class: 'rank-badge', text: 'RANK #' + rank }) : null
             ),
-            h('div', { class: 'wh-meta' },
-              d.at ? h('span', { text: timeAgo(d.at) }) : null,
-              genIndicator
-            )
+            d.at ? h('div', { class: 'ph-checked', text: timeAgo(d.at) }) : null
           )
         ),
-        h('div', { class: 'wh-actions' }, dlBtn, copyBtn, shareBtn)
+        h('div', { class: 'ph-actions' }, dlBtn, copyBtn, shareBtn)
       ),
-      h('div', { class: 'wh-bottom' },
-        h('div', { class: 'wh-ring-wrap' }, ring(total)),
-        h('div', { class: 'wh-stats' },
-          h('div', { class: 'wh-stat' }, h('b', { text: fmt(d.followers) }), h('span', { text: 'Followers' })),
-          h('div', { class: 'wh-stat' }, h('b', { text: fmt(d.posts) }), h('span', { text: 'Total Posts' })),
-          h('div', { class: 'wh-stat' }, h('b', { text: fmt(d.likes) }), h('span', { text: 'Avg Likes' })),
-          h('div', { class: 'wh-stat' }, h('b', { text: d.sorsaScore === null || d.sorsaScore === undefined ? '—' : Math.round(d.sorsaScore).toLocaleString('en-US') }), h('span', { text: 'Sorsa Score' }))
+      h('div', { class: 'ph-bottom' },
+        ring(total),
+        h('div', { class: 'ph-stats' },
+          h('div', { class: 'ph-stat' }, h('b', { text: fmt(d.followers) }), h('span', { text: 'Followers' })),
+          h('div', { class: 'ph-stat' }, h('b', { text: fmt(d.posts) }), h('span', { text: 'Total Posts' })),
+          h('div', { class: 'ph-stat' }, h('b', { text: fmt(d.likes) }), h('span', { text: 'Avg Likes' })),
+          h('div', { class: 'ph-stat' }, h('b', { text: d.sorsaScore === null || d.sorsaScore === undefined ? '—' : Math.round(d.sorsaScore).toLocaleString('en-US') }), h('span', { text: 'Sorsa Score' }))
         )
       )
     )
   );
 
-  // Automatic Warrior banner loading / generation (no separate button/section!)
-  const applyWarrior = url => {
-    if (seq !== avatarReqSeq) return;
-    currentWarriorUrl = url;
-    warriorImg.onload = () => {
-      if (seq !== avatarReqSeq) return;
-      hero.classList.remove('is-generating');
-      hero.classList.add('has-warrior');
-      genIndicator.hidden = true;
-      dlBtn.href = url;
-      dlBtn.hidden = false;
-    };
-    warriorImg.onerror = () => {
-      hero.classList.remove('is-generating');
-      genIndicator.hidden = true;
-    };
-    warriorImg.src = url;
-  };
-
-  const av = d.avatar || {};
-  if (av.state === 'ready' && av.image) {
-    applyWarrior(av.image);
-  } else if (av.state === 'available' || !av.state) {
-    hero.classList.add('is-generating');
-    genIndicator.hidden = false;
-    fetch('/api/avatar?u=' + encodeURIComponent(name), { method: 'POST' })
-      .then(async r => {
-        if (seq !== avatarReqSeq) return;
-        const ct = r.headers.get('content-type') || '';
-        if (r.ok && ct.startsWith('image/')) {
-          const blob = await r.blob();
-          if (seq !== avatarReqSeq) return;
-          activeBlobUrl = URL.createObjectURL(blob);
-          applyWarrior(activeBlobUrl);
-        } else {
-          // Silent fallback to blurred/stylised profile picture background
-          hero.classList.remove('is-generating');
-          genIndicator.hidden = true;
-        }
-      })
-      .catch(() => {
-        if (seq !== avatarReqSeq) return;
-        hero.classList.remove('is-generating');
-        genIndicator.hidden = true;
-      });
-  }
-
-  // ---- Breakdown Card ----
+  // ---- Breakdown Panel ----
   const bars = h('div', { class: 'bars' });
   for (const [k, meta] of Object.entries(CATS)) {
     const val = d.parts && d.parts[k] !== null && d.parts[k] !== undefined ? Number(d.parts[k]) : null;
@@ -389,12 +543,12 @@ function renderResult(d) {
       else requestAnimationFrame(() => requestAnimationFrame(() => { fill.style.width = val + '%'; }));
     }
   }
-  const breakdownCard = h('section', { class: 'stone-card' },
-    h('div', { class: 'panel-head' }, h('h3', { text: 'Score breakdown' }), h('small', { text: 'Weighted 0–100 pillars' })),
+  const breakdownPanel = h('section', { class: 'panel' },
+    h('div', { class: 'panel-head' }, h('h3', { text: 'Score Breakdown' }), h('small', { text: 'Weighted 0–100 pillars' })),
     bars
   );
 
-  // ---- Badges + Tips Card ----
+  // ---- Badges & Tips Panel ----
   const earned = new Set(d.badges || []);
   const badgeBox = h('div', { class: 'res-badges' });
   for (const [bName, b] of Object.entries(BADGES)) {
@@ -405,41 +559,41 @@ function renderResult(d) {
     ));
   }
   const tipsEl = (d.tips && d.tips.length)
-    ? h('ul', { class: 'tips-list', style: 'margin-top:16px' }, d.tips.map(t => h('li', { text: t })))
+    ? h('ul', { class: 'tips-list' }, d.tips.map(t => h('li', { text: t })))
     : null;
-  const badgesCard = h('section', { class: 'stone-card' },
-    h('div', { class: 'panel-head' }, h('h3', { text: 'Badges & growth tips' }), h('small', { text: earned.size + ' earned' })),
+  const badgesPanel = h('section', { class: 'panel' },
+    h('div', { class: 'panel-head' }, h('h3', { text: 'Badges & Growth Tips' }), h('small', { text: earned.size + ' earned' })),
     badgeBox,
     tipsEl
   );
 
   // ---- Pyth Contribution Insights ----
   const ins = d.insights;
-  let insightsCard;
+  let insightsPanel;
   if (ins) {
     const c = ins.contribution || {};
     const boxes = [
       c.score !== undefined ? h('div', { class: 'ins-box is-hero' }, h('b', { text: String(c.score) }), h('span', { text: 'Pyth Contribution' }), h('small', { text: 'Leaderboard ranking score' })) : null,
       h('div', { class: 'ins-box' }, h('b', { text: fmt(ins.pythPosts) }), h('span', { text: 'Pyth Posts' }), h('small', { text: (ins.pythShare || 0) + '% of ' + fmt(ins.sampleSize) + ' sampled' })),
-      h('div', { class: 'ins-box' }, h('b', { text: ins.pythViews !== null && ins.pythViews !== undefined ? fmt(ins.pythViews) : '—' }), h('span', { text: 'Pyth Impressions' }), h('small', { text: 'Total views on Pyth posts' })),
-      h('div', { class: 'ins-box' }, h('b', { text: c.successful !== undefined ? fmt(c.successful) : '—' }), h('span', { text: 'Successful Posts' }), h('small', { text: 'High-reach Pyth tweets' })),
+      h('div', { class: 'ins-box' }, h('b', { text: (c.impressions ?? ins.pythViews) !== null && (c.impressions ?? ins.pythViews) !== undefined ? fmt(c.impressions ?? ins.pythViews) : '—' }), h('span', { text: 'Pyth Impressions' }), h('small', { text: 'Total views on Pyth posts' })),
+      h('div', { class: 'ins-box' }, h('b', { text: c.successful !== undefined ? fmt(c.successful) : '—' }), h('span', { text: 'Successful Posts' }), h('small', { text: 'Breakout Pyth tweets' })),
       h('div', { class: 'ins-box' }, h('b', { text: ins.avgViews !== null && ins.avgViews !== undefined ? fmt(ins.avgViews) : '—' }), h('span', { text: 'Avg Views / Post' }), h('small', { text: 'Across sampled posts' }))
     ];
     const tags = Array.isArray(ins.topics) && ins.topics.length
       ? h('div', { class: 'tag-row' }, ins.topics.slice(0, 10).map(t => h('span', { class: 'tag-chip', text: t.tag + ' ×' + t.count })))
       : null;
-    insightsCard = h('section', { class: 'stone-card wide' },
+    insightsPanel = h('section', { class: 'panel wide' },
       h('div', { class: 'panel-head' },
-        h('h3', { text: 'Pyth contribution insights' }),
-        h('small', { text: ins.firstPostAt && ins.lastPostAt ? 'Window: ' + fmtDate(ins.firstPostAt) + ' – ' + fmtDate(ins.lastPostAt) : 'From recent original posts' })
+        h('h3', { text: 'Pyth Contribution Insights' }),
+        h('small', { text: ins.firstPostAt && ins.lastPostAt ? fmtDate(ins.firstPostAt) + ' – ' + fmtDate(ins.lastPostAt) : 'Recent original posts' })
       ),
       h('div', { class: 'ins-grid' }, boxes),
       tags
     );
   } else {
-    insightsCard = h('section', { class: 'stone-card wide' },
-      h('div', { class: 'panel-head' }, h('h3', { text: 'Pyth contribution insights' })),
-      h('p', { class: 'empty-note', text: 'Pyth post counts, reach and topic stats will appear here the next time this score refreshes (24-hour cache).' })
+    insightsPanel = h('section', { class: 'panel wide' },
+      h('div', { class: 'panel-head' }, h('h3', { text: 'Pyth Contribution Insights' })),
+      h('p', { class: 'empty-note', text: 'Pyth post counts, reach and topic stats will appear here after the next 24-hour refresh.' })
     );
   }
 
@@ -460,44 +614,40 @@ function renderResult(d) {
     );
   };
 
-  // ---- Best Pyth Posts ----
-  let pythPostsCard = null;
+  let pythPostsPanel = null;
   if (ins) {
     const tp = Array.isArray(ins.topPyth) ? ins.topPyth : [];
-    pythPostsCard = h('section', { class: 'stone-card wide' },
+    pythPostsPanel = h('section', { class: 'panel wide' },
       h('div', { class: 'panel-head' },
-        h('h3', { text: 'Best Pyth posts by reach' }),
+        h('h3', { text: 'Best Pyth Posts by Reach' }),
         h('small', { text: tp.length ? 'Top ' + tp.length + ' Pyth posts linked to X' : 'No Pyth posts in sample' })
       ),
       tp.length ? h('div', { class: 'posts-grid' }, tp.map(postCard)) : h('p', { class: 'empty-note', text: 'No Pyth-related posts were found in the analysed sample.' })
     );
   }
 
-  // ---- Top Posts by Reach ----
   const topList = (ins && Array.isArray(ins.topReach) && ins.topReach.length) ? ins.topReach : (d.top || []);
-  const topPostsCard = h('section', { class: 'stone-card wide' },
+  const topPostsPanel = h('section', { class: 'panel wide' },
     h('div', { class: 'panel-head' },
-      h('h3', { text: 'Top posts by reach' }),
+      h('h3', { text: 'Top Posts by Reach' }),
       h('a', { class: 'post-link', href: 'https://x.com/' + encodeURIComponent(name), target: '_blank', rel: 'noopener' }, 'View @' + name + ' on X ', svg(ICONS.ext))
     ),
     topList.length ? h('div', { class: 'posts-grid' }, topList.map(postCard)) : h('p', { class: 'empty-note', text: 'No recent original posts found.' })
   );
 
-  // ---- History Chart ----
-  const histCard = h('section', { class: 'stone-card wide' },
-    h('div', { class: 'panel-head' }, h('h3', { text: 'Score history' }), h('small', { text: 'Up to 14 recorded days' })),
+  const histPanel = h('section', { class: 'panel wide' },
+    h('div', { class: 'panel-head' }, h('h3', { text: 'Score History' }), h('small', { text: 'Up to 14 recorded days' })),
     chart(d.history)
   );
 
-  const inner = $('#resultInner');
-  inner.replaceChildren(
+  $('#resultInner').replaceChildren(
     hero,
-    h('div', { class: 'result-grid' }, breakdownCard, badgesCard, insightsCard, pythPostsCard, topPostsCard, histCard)
+    h('div', { class: 'result-grid' }, breakdownPanel, badgesPanel, insightsPanel, pythPostsPanel, topPostsPanel, histPanel)
   );
   $('#result').hidden = false;
 }
 
-// ---- Check Username ----
+// ---- Username Search Flow ----
 const form = $('#f'), input = $('#u'), goBtn = $('#go'), statusEl = $('#status'), resultSec = $('#result');
 
 async function check(raw, { push = true, scroll = true } = {}) {
@@ -510,7 +660,7 @@ async function check(raw, { push = true, scroll = true } = {}) {
   }
   input.value = name;
   statusEl.className = 'status';
-  statusEl.textContent = 'Checking @' + name + '…';
+  statusEl.textContent = 'Analyzing @' + name + '…';
   goBtn.disabled = true;
   if (push) history.pushState(null, '', '/?u=' + encodeURIComponent(name));
   document.title = '@' + name + ' — Pyth Pulse';
@@ -520,9 +670,9 @@ async function check(raw, { push = true, scroll = true } = {}) {
     const d = await r.json().catch(() => ({}));
     if (!r.ok) throw new Error(d.error || 'Could not check @' + name + ' (' + r.status + ')');
     statusEl.textContent = '';
+    await loadBoard().catch(() => {});
     renderResult(d);
     if (scroll) resultSec.scrollIntoView({ behavior: reduceMotion ? 'auto' : 'smooth', block: 'start' });
-    loadBoard();
   } catch (err) {
     statusEl.className = 'status err';
     statusEl.textContent = err.message || 'Something went wrong.';
@@ -538,26 +688,26 @@ $$('.chip[data-user]').forEach(c => c.addEventListener('click', () => check(c.da
 
 // ---- Leaderboard ----
 async function loadBoard() {
-  const board = $('#board'), stat = $('#lbStat'), statAccounts = $('#statAccounts');
+  const board = $('#board'), stat = $('#lbStat');
   try {
     const r = await fetch('/api/leaderboard');
     if (!r.ok) throw new Error('HTTP ' + r.status);
     const rows = await r.json();
+    rankMap.clear();
     if (!Array.isArray(rows) || !rows.length) {
-      if (stat) stat.textContent = '0 ACCOUNTS';
-      if (statAccounts) statAccounts.textContent = '0';
+      if (stat) stat.textContent = '0 accounts';
       board.replaceChildren(h('div', { class: 'lb-empty', text: 'No accounts checked yet. Search an X handle above to claim #1.' }));
       return;
     }
-    if (stat) stat.textContent = rows.length + (rows.length === 1 ? ' ACCOUNT' : ' ACCOUNTS');
-    if (statAccounts) statAccounts.textContent = fmt(rows.length);
+    if (stat) stat.textContent = rows.length + (rows.length === 1 ? ' account' : ' accounts');
     board.replaceChildren();
     let pendingHeader = false;
     rows.forEach((u, i) => {
       const has = u.contribution !== null && u.contribution !== undefined;
+      if (has) rankMap.set(String(u.name).toLowerCase(), i + 1);
       if (!has && !pendingHeader) {
         pendingHeader = true;
-        board.append(h('div', { class: 'lb-pending', text: 'Waiting for refresh: these accounts were checked before Pyth contribution stats were added. They rank after their next 24h refresh.' }));
+        board.append(h('div', { class: 'lb-pending', text: 'Waiting for refresh: these accounts were checked before Pyth contribution stats were added and will rank after their next 24h refresh.' }));
       }
       const cls = !has ? 'mn' : i === 0 ? 'm1' : i === 1 ? 'm2' : i === 2 ? 'm3' : 'mn';
       const cell = (v, label) => h('span', { class: 'lb-num' + (has ? '' : ' na') }, h('span', { class: 'lb-lbl', text: label }), has ? fmt(v) : '—');
@@ -589,7 +739,7 @@ $('#lbRefresh')?.addEventListener('click', () => { loadBoard(); toast('Leaderboa
 addEventListener('popstate', () => {
   const u = new URLSearchParams(location.search).get('u');
   if (u) check(u, { push: false });
-  else { resultSec.hidden = true; document.title = 'Pyth Pulse — Community X scorecard for the Pyth community'; }
+  else { resultSec.hidden = true; document.title = 'Pyth Pulse — Community X Scorecard for Pyth Network'; }
 });
 loadBoard();
 const initial = new URLSearchParams(location.search).get('u');

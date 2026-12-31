@@ -3,544 +3,403 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Pyth Pulse — Community X scorecard for the Pyth community</title>
-<meta name="description" content="Pyth Pulse checks any public X account and scores it on content quality, engagement, Sorsa strength and Pyth loyalty. A community-made tool built by @JACK__400.">
-<meta name="theme-color" content="#0d0b09">
+<title>Pyth Pulse — Community X Scorecard for Pyth Network</title>
+<meta name="description" content="Measure any public X account's real Pyth community signal: content quality, engagement, Sorsa strength, Pyth loyalty, best posts and downloadable score card.">
+<meta name="theme-color" content="#07040e">
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="Pyth Pulse">
-<meta property="og:title" content="Pyth Pulse — Community X scorecard">
-<meta property="og:description" content="Enter an X username to see its Pulse score: content quality, engagement, Sorsa strength and Pyth loyalty, plus badges, Pyth insights and warrior banner.">
-<meta property="og:image" content="https://pyth-pulse.onrender.com/og.png?v=temple2">
+<meta property="og:title" content="Pyth Pulse — Community X Scorecard">
+<meta property="og:description" content="Enter an X username to get a 0–100 Pulse score, Pyth post reach analytics, leaderboard rank and downloadable score card.">
+<meta property="og:image" content="https://pyth-pulse.onrender.com/og.png?v=pulse3">
 <meta property="og:image:type" content="image/png">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
-<meta property="og:image:alt" content="Pyth Pulse community scorecard featuring the Pyth Network logo">
 <meta property="og:url" content="https://pyth-pulse.onrender.com/">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="twitter:title" content="Pyth Pulse — Community X scorecard">
-<meta name="twitter:description" content="Enter an X username to see its Pulse score: content quality, engagement, Sorsa strength and Pyth loyalty.">
-<meta name="twitter:image" content="https://pyth-pulse.onrender.com/og.png?v=temple2">
-<link rel="icon" href="/favicon.ico?v=temple2" sizes="16x16 32x32 48x48 64x64">
+<meta name="twitter:title" content="Pyth Pulse — Community X Scorecard">
+<meta name="twitter:description" content="Measure any public X account's real Pyth community signal, top posts and leaderboard rank.">
+<meta name="twitter:image" content="https://pyth-pulse.onrender.com/og.png?v=pulse3">
+<link rel="icon" href="/favicon.ico?v=pulse3" sizes="16x16 32x32 48x48 64x64">
 <link rel="icon" href="/favicon-32.png" type="image/png" sizes="32x32">
 <link rel="apple-touch-icon" href="/apple-touch-icon.png" sizes="180x180">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Anton&family=Cinzel:wght@600;700;800&family=Inter:wght@400;500;600;700&family=New+Rocker&family=Oswald:wght@500;600;700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="/styles.css?v=temple2">
+<link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@500;600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=Syne:wght@600;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="/styles.css?v=pulse3">
 </head>
 <body>
 <a class="skip" href="#main">Skip to content</a>
 
-<header class="pill-nav-wrap" id="nav">
-  <div class="pill-nav">
-    <div class="pill-nav-left">
-      <button class="menu-btn" id="menuBtn" type="button" aria-label="Toggle navigation" aria-expanded="false">
-        <span></span><span></span><span></span>
-      </button>
-      <nav class="pill-links" aria-label="Primary">
-        <a href="#how"><span class="nav-idx">01</span> Scoring</a>
-        <a href="#leaderboard"><span class="nav-idx">02</span> Leaderboard</a>
-        <a href="#faq"><span class="nav-idx">03</span> FAQ</a>
-      </nav>
-    </div>
+<div class="ambient" aria-hidden="true">
+  <div class="glow glow-1"></div>
+  <div class="glow glow-2"></div>
+  <div class="grid-mesh"></div>
+</div>
 
-    <a class="pill-brand" href="/" aria-label="Pyth Pulse home">
-      <img class="pill-brand-logo" src="/pyth-logo.png" alt="" width="400" height="400">
-      <span class="pill-brand-name">PYTH <em>PULSE</em></span>
+<!-- FULL-WIDTH SLEEK TELEMETRY NAVBAR -->
+<header class="topbar" id="nav">
+  <div class="wrap topbar-in">
+    <a class="brand" href="/" aria-label="Pyth Pulse home">
+      <span class="brand-icon"><img src="/pyth-logo.png" alt="" width="400" height="400"></span>
+      <span class="brand-text">
+        <strong>Pyth Pulse</strong>
+        <small><i class="live-dot"></i> COMMUNITY TELEMETRY</small>
+      </span>
     </a>
 
-    <div class="pill-nav-right">
-      <a class="ivory-pill pill-cta" href="#check">CHECK SCORE <span aria-hidden="true">→</span></a>
+    <nav class="nav-links" aria-label="Primary">
+      <a href="#leaderboard">Leaderboard</a>
+      <a href="#how">Scoring</a>
+      <a href="#badges">Badges</a>
+      <a href="#faq">FAQ</a>
+    </nav>
+
+    <div class="topbar-right">
+      <a class="btn-primary btn-sm" href="#check">Check Account</a>
+      <button class="burger" id="menuBtn" type="button" aria-label="Open menu" aria-expanded="false">
+        <span></span><span></span>
+      </button>
     </div>
   </div>
-
-  <div class="mobile-drawer" id="mobileDrawer" hidden>
-    <a href="#check"><span>00</span> Check a Score</a>
-    <a href="#altar"><span>01</span> Badges &amp; Signal</a>
-    <a href="#how"><span>02</span> How Scoring Works</a>
-    <a href="#leaderboard"><span>03</span> Leaderboard</a>
-    <a href="#faq"><span>04</span> FAQ &amp; Layers</a>
+  <div class="mobile-nav" id="mobileDrawer" hidden>
+    <a href="#check">Check Account</a>
+    <a href="#leaderboard">Leaderboard</a>
+    <a href="#how">Scoring Architecture</a>
+    <a href="#badges">Badges</a>
+    <a href="#faq">FAQ</a>
   </div>
 </header>
 
 <main id="main">
-  <!-- HERO -->
-  <section class="hero-temple" id="check">
-    <div class="hero-bg" aria-hidden="true"></div>
-    <div class="hero-scrim" aria-hidden="true"></div>
-    <div class="hero-grain" aria-hidden="true"></div>
-
-    <div class="wrap hero-inner">
+  <!-- ORIGINAL HERO: EDITORIAL SPLIT + LIVE SVG ORACLE VISUAL -->
+  <section class="hero" id="check">
+    <div class="wrap hero-grid">
       <div class="hero-copy">
-        <div class="eyebrow-line">
-          <span class="flame-dash" aria-hidden="true"></span>
-          <span>COMMUNITY X SCORECARD</span>
+        <div class="signal-pill">
+          <span class="live-dot"></span>
+          <span>PYTH COMMUNITY X SCORECARD</span>
         </div>
 
-        <h1 class="display-h1">
-          <span>PYTH PULSE.</span>
-          <span>MEASURE</span>
-          <span>YOUR</span>
-          <span class="h1-accent">IMPACT.</span>
+        <h1 class="hero-title">
+          Know Your Real<br>
+          <span class="title-grad">Pyth Signal.</span>
         </h1>
 
         <p class="hero-lead">
-          Score any public X account on content quality, engagement, Sorsa strength and Pyth loyalty — with Pyth post analytics, community rankings and an automatic Pyth Warrior banner.
+          Score any public X account across content quality, engagement, Sorsa strength and Pyth loyalty. Surface top-reach Pyth posts, climb the community leaderboard and download a share-ready score card.
         </p>
 
-        <form class="temple-search" id="f" role="search" novalidate>
-          <span class="search-at" aria-hidden="true">@</span>
-          <input id="u" name="u" type="text" placeholder="Enter X username (e.g. JACK__400)" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" maxlength="16" aria-label="X username">
-          <button class="ivory-pill search-btn" id="go" type="submit">
-            <span class="lbl">CHECK PULSE</span>
-            <span class="arr" aria-hidden="true">→</span>
+        <form class="pulse-search" id="f" role="search" novalidate>
+          <div class="search-field">
+            <span class="search-at" aria-hidden="true">@</span>
+            <input id="u" name="u" type="text" placeholder="Enter X username (e.g. JACK__400)" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" maxlength="16" aria-label="X username">
+          </div>
+          <button class="btn-primary search-submit" id="go" type="submit">
+            <span class="lbl">Analyze Pulse</span>
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 5l7 7-7 7"/></svg>
           </button>
         </form>
 
-        <div class="hero-examples" aria-label="Example accounts">
-          <span class="ex-label">TRY:</span>
+        <div class="quick-row" aria-label="Example accounts">
+          <span class="quick-lbl">EXAMPLES</span>
           <button type="button" class="chip" data-user="PythNetwork">@PythNetwork</button>
           <button type="button" class="chip" data-user="JACK__400">@JACK__400</button>
-          <span class="hero-note">Public X data · Cached 24h</span>
+          <span class="quick-meta">Public X data · Cached 24h</span>
         </div>
 
         <p id="status" class="status" role="status" aria-live="polite"></p>
       </div>
 
-      <aside class="hero-monolith" aria-hidden="true">
-        <div class="monolith-badge">
-          <div class="monolith-ring">
-            <img src="/pyth-logo.png" alt="" width="400" height="400">
+      <!-- ORIGINAL PURE-SVG ORACLE TELEMETRY VISUAL -->
+      <div class="hero-visual" aria-hidden="true">
+        <div class="oracle-panel">
+          <div class="op-head">
+            <span class="op-tag"><i class="live-dot"></i> ORACLE PULSE FEED</span>
+            <span class="op-ver">4-PILLAR MODEL</span>
           </div>
-          <div class="monolith-meta">
-            <span class="m-kicker">ORACLE SIGNAL</span>
-            <strong>0 – 100 PULSE</strong>
-            <span class="m-sub">4 PILLARS · AUTO WARRIOR</span>
+
+          <div class="oracle-stage">
+            <svg class="oracle-svg" viewBox="0 0 420 270" fill="none">
+              <defs>
+                <linearGradient id="waveG" x1="0" y1="0" x2="1" y2="0">
+                  <stop offset="0%" stop-color="#7142cf" stop-opacity="0.1"/>
+                  <stop offset="35%" stop-color="#9366f9"/>
+                  <stop offset="72%" stop-color="#2ee8a5"/>
+                  <stop offset="100%" stop-color="#c4b0ff" stop-opacity="0.2"/>
+                </linearGradient>
+                <linearGradient id="waveFill" x1="0" y1="0" x2="0" y2="1">
+                  <stop offset="0%" stop-color="#9366f9" stop-opacity="0.28"/>
+                  <stop offset="100%" stop-color="#9366f9" stop-opacity="0"/>
+                </linearGradient>
+                <radialGradient id="coreGlow" cx="50%" cy="46%" r="48%">
+                  <stop offset="0%" stop-color="#9366f9" stop-opacity="0.38"/>
+                  <stop offset="100%" stop-color="#07040e" stop-opacity="0"/>
+                </radialGradient>
+              </defs>
+              <rect x="0" y="0" width="420" height="270" fill="url(#coreGlow)"/>
+              <!-- Subtle telemetry grid lines -->
+              <g stroke="rgba(196,176,255,0.09)" stroke-width="1">
+                <line x1="20" y1="54" x2="400" y2="54"/>
+                <line x1="20" y1="108" x2="400" y2="108"/>
+                <line x1="20" y1="162" x2="400" y2="162"/>
+                <line x1="20" y1="216" x2="400" y2="216"/>
+              </g>
+              <!-- Concentric orbital rings -->
+              <circle cx="210" cy="118" r="78" stroke="rgba(147,102,249,0.28)" stroke-dasharray="4 6" class="orbit-spin"/>
+              <circle cx="210" cy="118" r="54" stroke="rgba(46,232,165,0.28)" stroke-width="1.2"/>
+              <!-- Oracle waveform -->
+              <path d="M16 198 L82 198 L108 176 L134 206 L166 132 L196 172 L226 112 L258 182 L288 156 L326 172 L360 142 L404 148 L404 250 L16 250 Z" fill="url(#waveFill)"/>
+              <path class="wave-line" d="M16 198 L82 198 L108 176 L134 206 L166 132 L196 172 L226 112 L258 182 L288 156 L326 172 L360 142 L404 148" stroke="url(#waveG)" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/>
+              <circle cx="226" cy="112" r="5" fill="#2ee8a5"/>
+              <circle cx="360" cy="142" r="4" fill="#c4b0ff"/>
+            </svg>
+            <div class="oracle-core">
+              <img src="/pyth-logo.png" alt="" width="400" height="400">
+            </div>
+          </div>
+
+          <div class="op-metrics">
+            <div class="op-cell">
+              <span>CONTENT</span>
+              <strong>35%</strong>
+            </div>
+            <div class="op-cell">
+              <span>ENGAGE</span>
+              <strong>25%</strong>
+            </div>
+            <div class="op-cell">
+              <span>SORSA</span>
+              <strong>20%</strong>
+            </div>
+            <div class="op-cell">
+              <span>LOYALTY</span>
+              <strong>20%</strong>
+            </div>
           </div>
         </div>
-      </aside>
+      </div>
     </div>
   </section>
 
-  <!-- MARQUEE 1: IVORY -->
-  <div class="marquee marquee-ivory" aria-hidden="true">
-    <div class="marquee-track">
-      <div class="marquee-group">
-        <span>MEASURE YOUR PULSE</span><i class="dia">◆</i>
-        <span>TRACK PYTH REACH</span><i class="dia">◆</i>
-        <span>CLIMB THE LEADERBOARD</span><i class="dia">◆</i>
-        <span>AUTO WARRIOR BANNER</span><i class="dia">◆</i>
-        <span>IN PYTHIA WE TRUST</span><i class="dia">◆</i>
+  <!-- SINGLE SUBTLE TELEMETRY TICKER -->
+  <div class="ticker" aria-hidden="true">
+    <div class="ticker-track">
+      <div class="ticker-group">
+        <span>PYTH COMMUNITY SCORECARD</span><i>/</i>
+        <span>CONTENT QUALITY 35%</span><i>/</i>
+        <span>ENGAGEMENT 25%</span><i>/</i>
+        <span>SORSA STRENGTH 20%</span><i>/</i>
+        <span>PYTH LOYALTY 20%</span><i>/</i>
+        <span>SHAREABLE 1080×1080 PNG CARD</span><i>/</i>
       </div>
-      <div class="marquee-group">
-        <span>MEASURE YOUR PULSE</span><i class="dia">◆</i>
-        <span>TRACK PYTH REACH</span><i class="dia">◆</i>
-        <span>CLIMB THE LEADERBOARD</span><i class="dia">◆</i>
-        <span>AUTO WARRIOR BANNER</span><i class="dia">◆</i>
-        <span>IN PYTHIA WE TRUST</span><i class="dia">◆</i>
-      </div>
-      <div class="marquee-group">
-        <span>MEASURE YOUR PULSE</span><i class="dia">◆</i>
-        <span>TRACK PYTH REACH</span><i class="dia">◆</i>
-        <span>CLIMB THE LEADERBOARD</span><i class="dia">◆</i>
-        <span>AUTO WARRIOR BANNER</span><i class="dia">◆</i>
-        <span>IN PYTHIA WE TRUST</span><i class="dia">◆</i>
+      <div class="ticker-group">
+        <span>PYTH COMMUNITY SCORECARD</span><i>/</i>
+        <span>CONTENT QUALITY 35%</span><i>/</i>
+        <span>ENGAGEMENT 25%</span><i>/</i>
+        <span>SORSA STRENGTH 20%</span><i>/</i>
+        <span>PYTH LOYALTY 20%</span><i>/</i>
+        <span>SHAREABLE 1080×1080 PNG CARD</span><i>/</i>
       </div>
     </div>
   </div>
 
-  <!-- DYNAMIC RESULT VIEW -->
+  <!-- RESULT STAGE (EXPANSIVE, REAL X PROFILE PICTURE + SCORE CARD DOWNLOAD) -->
   <section id="result" class="result-stage" hidden aria-live="polite">
     <div class="wrap" id="resultInner"></div>
   </section>
 
-  <!-- SECTION 1: THE ORACLE ALTAR (BADGES + BIG STATS) -->
-  <section class="stack-section altar-sec" id="altar">
-    <div class="altar-bg" aria-hidden="true"></div>
-    <div class="wrap altar-in">
-      <header class="sec-head-center reveal">
-        <div class="eyebrow-center">
-          <span class="flame-dash"></span>
-          <span>THE ORACLE ALTAR</span>
-          <span class="flame-dash"></span>
-        </div>
-        <h2 class="display-h2">PROVE YOUR SIGNAL</h2>
-        <p class="sec-sub">Every public X profile is scored across four transparent pillars. Earn community badges, surface your highest-reach Pyth posts and forge your Warrior banner automatically.</p>
-      </header>
-
-      <div class="badges-showcase reveal">
-        <div class="eyebrow-small">BADGES</div>
-        <h3 class="display-h3">COLLECT BADGES. STAND APART.</h3>
-        <p class="sec-sub-sm">Contribute. Educate. Show up for Pyth.</p>
-
-        <div class="medallion-grid">
-          <div class="medallion">
-            <div class="medallion-crest">
-              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M22 10L12 5 2 10l10 5 10-5z"/><path d="M6 12v5c0 1.7 2.7 3 6 3s6-1.3 6-3v-5"/></svg>
-            </div>
-            <span class="medallion-name">EDUCATOR</span>
-            <small>Content quality 75+</small>
-          </div>
-          <div class="medallion">
-            <div class="medallion-crest">
-              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 21s-7-4.4-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 11c0 5.6-7 10-7 10z"/></svg>
-            </div>
-            <span class="medallion-name">PYTH LOYALIST</span>
-            <small>40%+ Pyth posts</small>
-          </div>
-          <div class="medallion">
-            <div class="medallion-crest">
-              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M21 11.5a8.4 8.4 0 0 1-9 8.4 8.6 8.6 0 0 1-3.8-.9L3 21l1.9-5.1A8.4 8.4 0 1 1 21 11.5z"/></svg>
-            </div>
-            <span class="medallion-name">CONVO STARTER</span>
-            <small>Engagement 70+</small>
-          </div>
-          <div class="medallion">
-            <div class="medallion-crest">
-              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M13 2L3 14h9l-1 8 10-12h-9l1-8z"/></svg>
-            </div>
-            <span class="medallion-name">HIGH REACH</span>
-            <small>Breakout impressions</small>
-          </div>
-          <div class="medallion">
-            <div class="medallion-crest">
-              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2l3 6 7 1-5 5 1 7-6-3-6 3 1-7-5-5 7-1 3-6z"/></svg>
-            </div>
-            <span class="medallion-name">WARRIOR FORGED</span>
-            <small>Auto AI banner</small>
-          </div>
-        </div>
-      </div>
-
-      <div class="big-stats reveal">
-        <div class="big-stat">
-          <strong>0–100</strong>
-          <span>PULSE SCORE SCALE</span>
-        </div>
-        <div class="big-stat">
-          <strong id="statAccounts">—</strong>
-          <span>RANKED ACCOUNTS</span>
-        </div>
-        <div class="big-stat">
-          <strong>24 HRS</strong>
-          <span>CACHE REFRESH</span>
-        </div>
-      </div>
-    </div>
-  </section>
-
-  <!-- MARQUEE 2: FLAME ORANGE -->
-  <div class="marquee marquee-flame" aria-hidden="true">
-    <div class="marquee-track reverse">
-      <div class="marquee-group">
-        <span>PYTHIANS WILL PREVAIL</span><i class="dia">◆</i>
-        <span>PYTH PILLED</span><i class="dia">◆</i>
-        <span>4 SCORING PILLARS</span><i class="dia">◆</i>
-        <span>PUBLIC X SIGNAL</span><i class="dia">◆</i>
-        <span>REAL CONTRIBUTION</span><i class="dia">◆</i>
-      </div>
-      <div class="marquee-group">
-        <span>PYTHIANS WILL PREVAIL</span><i class="dia">◆</i>
-        <span>PYTH PILLED</span><i class="dia">◆</i>
-        <span>4 SCORING PILLARS</span><i class="dia">◆</i>
-        <span>PUBLIC X SIGNAL</span><i class="dia">◆</i>
-        <span>REAL CONTRIBUTION</span><i class="dia">◆</i>
-      </div>
-      <div class="marquee-group">
-        <span>PYTHIANS WILL PREVAIL</span><i class="dia">◆</i>
-        <span>PYTH PILLED</span><i class="dia">◆</i>
-        <span>4 SCORING PILLARS</span><i class="dia">◆</i>
-        <span>PUBLIC X SIGNAL</span><i class="dia">◆</i>
-        <span>REAL CONTRIBUTION</span><i class="dia">◆</i>
-      </div>
-    </div>
-  </div>
-
-  <!-- SECTION 2: HOW SCORING WORKS (INTERACTIVE TIMELINE) -->
-  <section class="stack-section timeline-sec" id="how">
+  <!-- SECTION 1: COMMUNITY LEADERBOARD (FRONT & CENTER) -->
+  <section class="sec lb-sec" id="leaderboard">
     <div class="wrap">
-      <header class="sec-head-center reveal">
-        <h2 class="display-h2">HOW SCORING WORKS</h2>
-        <p class="sec-sub">Four weighted signals combine into a single 0–100 Pulse score. Select any pillar along the oracle line to inspect how it is calculated.</p>
-      </header>
-
-      <div class="oracle-timeline reveal" id="pillarTimeline">
-        <svg class="timeline-curve" viewBox="0 0 1000 44" preserveAspectRatio="none" aria-hidden="true">
-          <defs>
-            <linearGradient id="tlGrad" x1="0" x2="1">
-              <stop offset="0%" stop-color="#f2ece2" stop-opacity="0.7"/>
-              <stop offset="45%" stop-color="#7b3fd4"/>
-              <stop offset="78%" stop-color="#f7841f"/>
-              <stop offset="100%" stop-color="#f2ece2" stop-opacity="0.4"/>
-            </linearGradient>
-          </defs>
-          <path d="M 30 24 Q 200 10 350 22 T 680 24 T 970 18" fill="none" stroke="url(#tlGrad)" stroke-width="3.5" stroke-linecap="round"/>
-        </svg>
-
-        <div class="timeline-nodes" role="tablist" aria-label="Scoring pillars">
-          <button type="button" class="tl-node is-active" role="tab" aria-selected="true" data-pillar="0">
-            <span class="tl-pill">35% WEIGHT</span>
-            <span class="tl-dot"></span>
-            <span class="tl-cap">CONTENT QUALITY</span>
-          </button>
-          <button type="button" class="tl-node" role="tab" aria-selected="false" data-pillar="1">
-            <span class="tl-pill">25% WEIGHT</span>
-            <span class="tl-dot"></span>
-            <span class="tl-cap">ENGAGEMENT</span>
-          </button>
-          <button type="button" class="tl-node" role="tab" aria-selected="false" data-pillar="2">
-            <span class="tl-pill">20% WEIGHT</span>
-            <span class="tl-dot"></span>
-            <span class="tl-cap">SORSA STRENGTH</span>
-          </button>
-          <button type="button" class="tl-node" role="tab" aria-selected="false" data-pillar="3">
-            <span class="tl-pill">20% WEIGHT</span>
-            <span class="tl-dot"></span>
-            <span class="tl-cap">PYTH LOYALTY</span>
-          </button>
-        </div>
-
-        <div class="timeline-panel" id="pillarPanel">
-          <div class="tp-left">
-            <span class="tp-kicker">SELECTED PILLAR</span>
-            <strong class="tp-weight" id="tpWeight">35%</strong>
-          </div>
-          <div class="tp-mid">
-            <span class="tp-tag" id="tpTag">PILLAR 01 · AI EVALUATION</span>
-            <h3 class="tp-title" id="tpTitle">CONTENT QUALITY</h3>
-            <p class="tp-desc" id="tpDesc">AI rates recent original posts for originality, factual clarity and usefulness to the Pyth community. Retweets are excluded so your own voice drives the score.</p>
-          </div>
-          <div class="tp-nav">
-            <span class="tp-count" id="tpCount">01 / 04</span>
-            <div class="tp-btns">
-              <button type="button" class="sq-btn" id="tpPrev" aria-label="Previous pillar">‹</button>
-              <button type="button" class="sq-btn is-flame" id="tpNext" aria-label="Next pillar">›</button>
-            </div>
-          </div>
-        </div>
-      </div>
-    </div>
-  </section>
-
-  <!-- MARQUEE 3: OBSIDIAN -->
-  <div class="marquee marquee-obsidian" aria-hidden="true">
-    <div class="marquee-track">
-      <div class="marquee-group">
-        <span>TAKE A PYTH PILL</span><i class="dia">◆</i>
-        <span>THE FUTURE IS PURPLE</span><i class="dia">◆</i>
-        <span>PUBLIC DATA ONLY</span><i class="dia">◆</i>
-        <span>COMMUNITY DRIVEN</span><i class="dia">◆</i>
-        <span>PYTHILLIONS</span><i class="dia">◆</i>
-      </div>
-      <div class="marquee-group">
-        <span>TAKE A PYTH PILL</span><i class="dia">◆</i>
-        <span>THE FUTURE IS PURPLE</span><i class="dia">◆</i>
-        <span>PUBLIC DATA ONLY</span><i class="dia">◆</i>
-        <span>COMMUNITY DRIVEN</span><i class="dia">◆</i>
-        <span>PYTHILLIONS</span><i class="dia">◆</i>
-      </div>
-      <div class="marquee-group">
-        <span>TAKE A PYTH PILL</span><i class="dia">◆</i>
-        <span>THE FUTURE IS PURPLE</span><i class="dia">◆</i>
-        <span>PUBLIC DATA ONLY</span><i class="dia">◆</i>
-        <span>COMMUNITY DRIVEN</span><i class="dia">◆</i>
-        <span>PYTHILLIONS</span><i class="dia">◆</i>
-      </div>
-    </div>
-  </div>
-
-  <!-- SECTION 3: COMMUNITY LEADERBOARD -->
-  <section class="stack-section lb-sec" id="leaderboard">
-    <div class="wrap">
-      <div class="lb-head reveal">
+      <div class="sec-bar reveal">
         <div>
-          <div class="eyebrow-line">
-            <span class="flame-dash" aria-hidden="true"></span>
-            <span>COMMUNITY RANKINGS</span>
-          </div>
-          <h2 class="display-h2">LEADERBOARD</h2>
-          <p class="sec-sub-left">Ranked by Pyth Contribution Score — combining Pyth post volume, Pyth impressions and successful breakout posts. Click any row to open its full scorecard.</p>
+          <span class="sec-eyebrow">01 · COMMUNITY RANKINGS</span>
+          <h2 class="sec-title">Pyth Contribution Leaderboard</h2>
+          <p class="sec-lead">Ranked by Pyth Contribution Score — combining Pyth post volume, Pyth impressions and high-reach breakout tweets. Click any account to inspect its full scorecard.</p>
         </div>
-        <div class="lb-controls">
-          <span class="lb-stat" id="lbStat"></span>
-          <button class="ivory-pill pill-sm" id="lbRefresh" type="button">REFRESH</button>
+        <div class="lb-tools">
+          <span class="lb-count" id="lbStat"></span>
+          <button class="btn-ghost btn-sm" id="lbRefresh" type="button">Refresh</button>
         </div>
       </div>
 
-      <div class="lb-shell reveal">
-        <div class="lb-cols" aria-hidden="true">
+      <div class="lb-card reveal">
+        <div class="lb-head-row" aria-hidden="true">
           <span>RANK</span>
           <span>ACCOUNT</span>
           <span>PYTH POSTS · IMPRESSIONS · SUCCESSFUL</span>
           <span style="text-align:right">CONTRIBUTION</span>
         </div>
         <div id="board" class="lb-body" role="table" aria-label="Community leaderboard">
-          <div class="lb-empty">Loading community rankings…</div>
+          <div class="lb-empty">Loading leaderboard…</div>
         </div>
       </div>
     </div>
   </section>
 
-  <!-- SECTION 4: LAYERS / FAQ CASE FILES -->
-  <section class="stack-section layers-sec" id="faq">
+  <!-- SECTION 2: SCORING ARCHITECTURE (BENTO GRID) -->
+  <section class="sec how-sec" id="how">
     <div class="wrap">
-      <div class="layers-grid reveal">
-        <div class="layers-list-card">
-          <div class="card-top-orange" aria-hidden="true"></div>
-          <span class="layers-kicker">PYTH PULSE IN ACTION</span>
-          <h2 class="layers-title">FAQ &amp; Layers</h2>
-          <p class="layers-sub">Everything behind the scorecard, rankings and Warrior engine.</p>
+      <div class="sec-head reveal">
+        <span class="sec-eyebrow">02 · METHODOLOGY</span>
+        <h2 class="sec-title">Four Pillars Behind Every Score</h2>
+        <p class="sec-lead">Transparent 0–100 weighting built purely from public X activity and public Sorsa reputation data — zero logins, zero wallet prompts.</p>
+      </div>
 
-          <div class="layers-items" id="faqList" role="tablist" aria-label="FAQ topics">
-            <button type="button" class="layer-item is-active" role="tab" aria-selected="true" data-faq="0">
-              <span class="li-num">01</span>
-              <span class="li-name">Where does the data come from?</span>
-              <span class="li-tag">SELECTED</span>
-            </button>
-            <button type="button" class="layer-item" role="tab" aria-selected="false" data-faq="1">
-              <span class="li-num">02</span>
-              <span class="li-name">How is Pyth Contribution ranked?</span>
-              <span class="li-tag">OPEN</span>
-            </button>
-            <button type="button" class="layer-item" role="tab" aria-selected="false" data-faq="2">
-              <span class="li-num">03</span>
-              <span class="li-name">How does the Warrior banner work?</span>
-              <span class="li-tag">OPEN</span>
-            </button>
-            <button type="button" class="layer-item" role="tab" aria-selected="false" data-faq="3">
-              <span class="li-num">04</span>
-              <span class="li-name">How often do scores refresh?</span>
-              <span class="li-tag">OPEN</span>
-            </button>
-            <button type="button" class="layer-item" role="tab" aria-selected="false" data-faq="4">
-              <span class="li-num">05</span>
-              <span class="li-name">Is this affiliated with Pyth Network?</span>
-              <span class="li-tag">OPEN</span>
-            </button>
+      <div class="bento-grid reveal">
+        <article class="bento-card is-featured">
+          <div class="bento-top">
+            <span class="bento-idx">PILLAR 01</span>
+            <span class="bento-weight">35%</span>
+          </div>
+          <h3>Content Quality</h3>
+          <p>AI evaluates recent original posts for originality, factual accuracy and usefulness to the Pyth ecosystem. Pure retweets are filtered out so your own commentary leads.</p>
+          <div class="bento-meter"><i style="width:35%"></i></div>
+        </article>
+
+        <article class="bento-card">
+          <div class="bento-top">
+            <span class="bento-idx">PILLAR 02</span>
+            <span class="bento-weight">25%</span>
+          </div>
+          <h3>Engagement Rate</h3>
+          <p>Measures likes, replies and reposts relative to views across recent posts — rewarding real community conversation over passive follower count.</p>
+          <div class="bento-meter"><i style="width:25%"></i></div>
+        </article>
+
+        <article class="bento-card">
+          <div class="bento-top">
+            <span class="bento-idx">PILLAR 03</span>
+            <span class="bento-weight">20%</span>
+          </div>
+          <h3>Sorsa Strength</h3>
+          <p>Scales the account's public Sorsa reputation score logarithmically to 0–100 so emerging voices and seasoned Pyth contributors compete fairly.</p>
+          <div class="bento-meter"><i style="width:20%"></i></div>
+        </article>
+
+        <article class="bento-card">
+          <div class="bento-top">
+            <span class="bento-idx">PILLAR 04</span>
+            <span class="bento-weight">20%</span>
+          </div>
+          <h3>Pyth Loyalty</h3>
+          <p>Tracks the share of recent original posts mentioning Pyth, $PYTH, @PythNetwork or Pythenians. Reaching 40%+ unlocks the Pyth Loyalist badge.</p>
+          <div class="bento-meter"><i style="width:20%"></i></div>
+        </article>
+      </div>
+    </div>
+  </section>
+
+  <!-- SECTION 3: COMMUNITY BADGES -->
+  <section class="sec badges-sec" id="badges">
+    <div class="wrap">
+      <div class="sec-head reveal">
+        <span class="sec-eyebrow">03 · RECOGNITION</span>
+        <h2 class="sec-title">Badges Earned by Real Signal</h2>
+        <p class="sec-lead">Automatically awarded on every scorecard when your recent posting crosses key community thresholds.</p>
+      </div>
+
+      <div class="badge-showcase reveal">
+        <div class="bs-card">
+          <div class="bs-icon">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M22 10L12 5 2 10l10 5 10-5z"/><path d="M6 12v5c0 1.7 2.7 3 6 3s6-1.3 6-3v-5"/></svg>
+          </div>
+          <div>
+            <h3>Educator</h3>
+            <p>Awarded when Content Quality reaches 75+ for clear, original and informative Pyth posts.</p>
           </div>
         </div>
 
-        <div class="case-card" id="faqCase">
-          <div class="hazard-bar" aria-hidden="true"></div>
-          <div class="case-top">
-            <span class="case-pill" id="casePill">CASE 01</span>
-            <span class="case-cat" id="caseCat">DATA SOURCES &amp; PRIVACY</span>
+        <div class="bs-card">
+          <div class="bs-icon is-mint">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M12 21s-7-4.4-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 11c0 5.6-7 10-7 10z"/></svg>
           </div>
-          <h3 class="case-title" id="caseTitle">Where does the data come from?</h3>
-          <p class="case-body" id="caseBody">Pyth Pulse reads only public X profile metadata, recent original posts and public Sorsa reputation scores. No wallet connection, no X login and no private permissions are ever requested.</p>
-          <div class="case-cta-row">
-            <a class="ivory-pill pill-sm" href="#check">CHECK AN ACCOUNT <span aria-hidden="true">→</span></a>
+          <div>
+            <h3>Pyth Loyalist</h3>
+            <p>Awarded when 40% or more of your recent original posts focus on Pyth Network and its ecosystem.</p>
           </div>
-          <div class="case-metrics" id="caseMetrics">
-            <div class="cm-cell"><strong>100% Public</strong><span>DATA SOURCES</span></div>
-            <div class="cm-cell"><strong>Zero Login</strong><span>NO WALLET OR OAUTH</span></div>
-            <div class="cm-cell"><strong>Sorsa + AI</strong><span>SCORING ENGINE</span></div>
+        </div>
+
+        <div class="bs-card">
+          <div class="bs-icon">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M21 11.5a8.4 8.4 0 0 1-9 8.4 8.6 8.6 0 0 1-3.8-.9L3 21l1.9-5.1A8.4 8.4 0 1 1 21 11.5z"/></svg>
           </div>
-          <div class="case-foot">
-            <div class="case-dots" id="caseDots" aria-hidden="true">
-              <span class="is-on"></span><span></span><span></span><span></span><span></span>
-            </div>
-            <div class="tp-nav">
-              <span class="tp-count" id="caseCount">01 / 05</span>
-              <div class="tp-btns">
-                <button type="button" class="sq-btn" id="casePrev" aria-label="Previous FAQ">‹</button>
-                <button type="button" class="sq-btn is-flame" id="caseNext" aria-label="Next FAQ">›</button>
-              </div>
-            </div>
+          <div>
+            <h3>Conversation Starter</h3>
+            <p>Awarded when Engagement hits 70+ for sparking real replies, quotes and community discussion.</p>
           </div>
         </div>
       </div>
     </div>
   </section>
 
-  <!-- MARQUEE 4: IVORY -->
-  <div class="marquee marquee-ivory" aria-hidden="true">
-    <div class="marquee-track reverse">
-      <div class="marquee-group">
-        <span>PYTH WORLD ORDER</span><i class="dia">◆</i>
-        <span>COMMUNITY IN CONTROL</span><i class="dia">◆</i>
-        <span>BUILT FOR PYTHIANS</span><i class="dia">◆</i>
-        <span>ENTER THE TEMPLE</span><i class="dia">◆</i>
-        <span>REAL ORACLE SIGNAL</span><i class="dia">◆</i>
+  <!-- SECTION 4: CLEAN ACCORDION FAQ -->
+  <section class="sec faq-sec" id="faq">
+    <div class="wrap faq-wrap">
+      <div class="sec-head reveal">
+        <span class="sec-eyebrow">04 · QUESTIONS</span>
+        <h2 class="sec-title">Frequently Asked Questions</h2>
       </div>
-      <div class="marquee-group">
-        <span>PYTH WORLD ORDER</span><i class="dia">◆</i>
-        <span>COMMUNITY IN CONTROL</span><i class="dia">◆</i>
-        <span>BUILT FOR PYTHIANS</span><i class="dia">◆</i>
-        <span>ENTER THE TEMPLE</span><i class="dia">◆</i>
-        <span>REAL ORACLE SIGNAL</span><i class="dia">◆</i>
-      </div>
-      <div class="marquee-group">
-        <span>PYTH WORLD ORDER</span><i class="dia">◆</i>
-        <span>COMMUNITY IN CONTROL</span><i class="dia">◆</i>
-        <span>BUILT FOR PYTHIANS</span><i class="dia">◆</i>
-        <span>ENTER THE TEMPLE</span><i class="dia">◆</i>
-        <span>REAL ORACLE SIGNAL</span><i class="dia">◆</i>
+
+      <div class="faq-list reveal">
+        <details class="faq-item" open>
+          <summary>Where does Pyth Pulse get its data?</summary>
+          <p>Pyth Pulse reads only public X profile metadata, recent original posts and public Sorsa reputation scores. You never connect a wallet, sign in with X, or grant any account permissions.</p>
+        </details>
+        <details class="faq-item">
+          <summary>How is the Community Leaderboard ranked?</summary>
+          <p>Accounts are ranked by their Pyth Contribution Score, which combines Pyth post share, total impressions on Pyth posts, and how many breakout successful Pyth tweets they achieved in the analysed sample.</p>
+        </details>
+        <details class="faq-item">
+          <summary>What does the Download Card button create?</summary>
+          <p>Clicking Download Card generates a crisp 1080×1080 PNG score card right in your browser featuring your real X profile picture, handle, Pulse score ring, tier, pillar breakdown, Pyth post stats and leaderboard rank — ready to post directly on X.</p>
+        </details>
+        <details class="faq-item">
+          <summary>How often do scores refresh?</summary>
+          <p>Every checked account is cached for 24 hours so repeat views load instantly. Checking again after 24 hours fetches fresh posts and adds a new data point to the 14-day score history chart.</p>
+        </details>
+        <details class="faq-item">
+          <summary>Is Pyth Pulse officially affiliated with Pyth Network?</summary>
+          <p>No. Pyth Pulse is an independent community-made tool built by @JACK__400 for Pythians. It is not affiliated with or endorsed by Pyth Network or the Pyth Data Association.</p>
+        </details>
       </div>
     </div>
-  </div>
+  </section>
 
-  <!-- FINALE -->
-  <section class="finale-sec" id="finale">
-    <div class="wrap finale-in">
-      <div class="finale-copy reveal">
-        <h2 class="finale-lines">
-          <span>BUILT BY THE COMMUNITY.</span>
-          <span>SHAPED BY THE COMMUNITY.</span>
-          <span class="finale-violet">RUN BY THE COMMUNITY.</span>
-        </h2>
-        <p class="finale-sub">Independent Pyth community analytics crafted for contributors, educators and everyday Pythians.</p>
-        <a class="ivory-pill" href="#check">ENTER THE SCORECARD <span aria-hidden="true">→</span></a>
-      </div>
-      <div class="finale-art reveal">
-        <img src="/finale-altar.jpg" alt="Carved Greek marble temple altar with glowing purple oracle crystal" loading="lazy">
+  <!-- CLOSING CTA BANNER -->
+  <section class="sec cta-sec">
+    <div class="wrap">
+      <div class="cta-banner reveal">
+        <div class="cta-copy">
+          <span class="sec-eyebrow">READY TO CHECK?</span>
+          <h2>Put Your Pyth Contribution on the Board.</h2>
+          <p>Enter any public X handle to inspect its Pulse score, top Pyth posts and downloadable 1080×1080 score card.</p>
+        </div>
+        <a class="btn-primary" href="#check">Check a Handle</a>
       </div>
     </div>
   </section>
 </main>
 
-<div class="hazard-divider" aria-hidden="true"></div>
-
-<footer class="temple-foot">
-  <div class="foot-watermark" aria-hidden="true">PYTH PULSE</div>
-  <div class="wrap foot-top">
-    <div class="foot-col">
-      <span class="foot-label">SOCIALS</span>
-      <div class="foot-socials">
-        <a href="https://x.com/JACK__400" target="_blank" rel="noopener" aria-label="Builder on X">
-          <svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M18.9 2H22l-7.6 8.7L23.3 22h-6.9l-5.4-7-6.2 7H1.7l8.1-9.3L1 2h7.1l4.9 6.4L18.9 2zm-1.2 18h1.9L7.1 3.9H5.1L17.7 20z"/></svg>
-        </a>
-        <a href="https://x.com/PythNetwork" target="_blank" rel="noopener" aria-label="Pyth Network on X" class="foot-pyth-link">
-          <img src="/pyth-logo.png" alt="" width="20" height="20">
-        </a>
-      </div>
-      <p class="foot-disclaimer">Community-made, not affiliated with or endorsed by Pyth Network.</p>
-    </div>
-
-    <div class="foot-links-wrap">
-      <div class="foot-col">
-        <span class="foot-label">EXPLORE</span>
-        <a href="#check">CHECK SCORE</a>
-        <a href="#altar">BADGES</a>
-        <a href="#how">HOW SCORING WORKS</a>
-        <a href="#leaderboard">LEADERBOARD</a>
-        <a href="#faq">FAQ &amp; LAYERS</a>
-      </div>
-      <div class="foot-col">
-        <span class="foot-label">BUILDER</span>
-        <a href="https://x.com/JACK__400" target="_blank" rel="noopener">@JACK__400</a>
-        <a href="https://x.com/PythNetwork" target="_blank" rel="noopener">@PYTHNETWORK</a>
+<footer class="footer">
+  <div class="wrap foot-in">
+    <div class="foot-brand">
+      <img src="/pyth-logo.png" alt="" width="28" height="28">
+      <div>
+        <strong>Pyth Pulse</strong>
+        <p class="foot-disc">Community-made, not affiliated with or endorsed by Pyth Network.</p>
       </div>
     </div>
-  </div>
-
-  <div class="wrap foot-bottom">
-    <span>© 2026 PYTH PULSE // COMMUNITY OWNED</span>
-    <span>BUILT BY @JACK__400 · PUBLIC X DATA ONLY</span>
+    <div class="foot-links">
+      <a href="#leaderboard">Leaderboard</a>
+      <a href="#how">Scoring</a>
+      <a href="#faq">FAQ</a>
+      <a href="https://x.com/JACK__400" target="_blank" rel="noopener">Built by @JACK__400</a>
+    </div>
   </div>
 </footer>
 
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
-<script src="/app.js?v=temple2" defer></script>
+<script src="/app.js?v=pulse3" defer></script>
 </body>
 </html>
