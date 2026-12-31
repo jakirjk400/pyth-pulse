@@ -1,0 +1,64 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Pyth Pulse</title>
+<style>
+:root{--bg:#140e26;--card:#201737;--ink:#f0ecff;--mute:#aca2cb;--acc:#b59bff;--line:#372b58;color-scheme:dark}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.6 system-ui,sans-serif}
+main{max-width:44rem;margin:auto;padding:1.5rem 1rem}h1{margin:0}p,small{color:var(--mute)}
+form{display:flex;gap:.5rem}input,button{font:inherit;padding:.7rem .9rem;border-radius:8px;border:1px solid var(--line)}
+input{flex:1;min-width:0;background:var(--card);color:var(--ink)}button{background:var(--acc);color:var(--bg);border:0;font-weight:600;cursor:pointer}
+section{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:1.2rem;margin-top:1rem;overflow-wrap:anywhere}
+.big{font-size:3.5rem;font-weight:700;color:var(--acc)}progress{width:100%;accent-color:var(--acc)}
+</style></head><body><main>
+<h1>Pyth Pulse</h1><p>Community-built X scorecard. Not affiliated with Pyth, X or Sorsa.</p>
+<form id="f"><input id="u" placeholder="X username" aria-label="X username" required><button>Check score</button></form>
+<section id="card" hidden></section>
+<section><h2>Leaderboard</h2><ol id="board"></ol></section>
+</main>
+<script>
+const $ = id => document.getElementById(id);
+const el = (tag, text, parent) => { const e = document.createElement(tag); e.textContent = text; parent.append(e); return e; };
+async function board() {
+  const list = await (await fetch('/api/leaderboard')).json();
+  $('board').replaceChildren();
+  list.forEach(u => el('li', '@' + u.name + ': ' + u.total, $('board')));
+}
+function image(d) {
+  const c = document.createElement('canvas'); c.width = 1200; c.height = 675;
+  const x = c.getContext('2d');
+  x.fillStyle = '#201737'; x.fillRect(0, 0, 1200, 675);
+  x.fillStyle = '#f0ecff'; x.font = '600 56px sans-serif'; x.fillText('Pyth Pulse  @' + d.name, 80, 130);
+  x.fillStyle = '#b59bff'; x.font = '700 220px sans-serif'; x.fillText(d.total, 80, 400);
+  x.fillStyle = '#f0ecff'; x.font = '40px sans-serif';
+  x.fillText('Sorsa Score: ' + (d.sorsaScore === null ? 'n/a' : Math.round(d.sorsaScore)), 80, 500);
+  x.fillText(d.badges.join(', '), 80, 570);
+  const a = document.createElement('a'); a.href = c.toDataURL(); a.download = d.name + '-pulse.png'; a.click();
+}
+$('f').onsubmit = async e => {
+  e.preventDefault();
+  const card = $('card'); card.hidden = false; card.textContent = 'Checking…';
+  try {
+    const r = await fetch('/api/profile?u=' + encodeURIComponent($('u').value.trim()));
+    const d = await r.json();
+    if (!r.ok) throw new Error(d.error);
+    card.replaceChildren();
+    el('h2', '@' + d.name, card);
+    el('div', d.total + ' / 100', card).className = 'big';
+    el('p', 'Sorsa Score: ' + (d.sorsaScore === null ? 'not available' : Math.round(d.sorsaScore)) + ' · Followers: ' + d.followers + ' · Total posts: ' + d.posts + ' · Avg. likes (recent): ' + d.likes, card);
+    el('p', d.badges.join(' · '), card);
+    for (const [k, v] of Object.entries(d.parts)) {
+      el('div', k + ': ' + (v === null ? 'unavailable' : v), card);
+      if (v !== null) { const p = el('progress', '', card); p.max = 100; p.value = v; }
+    }
+    el('h3', 'Progress', card);
+    d.history.forEach(h => el('div', h.date + ': ' + h.total, card));
+    el('h3', 'Top recent posts', card);
+    d.top.forEach(t => el('p', t.text + ' (' + t.likes + ' likes)', card));
+    el('h3', 'Tips', card);
+    d.tips.forEach(t => el('p', t, card));
+    el('button', 'Download share card', card).onclick = () => image(d);
+    board();
+  } catch (err) { card.textContent = err.message; }
+};
+board();
+</script></body></html>
