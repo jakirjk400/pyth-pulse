@@ -82,8 +82,46 @@ async function analyse(name) {
     // Extra community stats computed from the same timeline response (no extra Sorsa calls)
     insights: buildInsights(posts)
   };
+  await applyAllTimePyth(db[key], name, posts, user.tweets_count || 0);
   fs.writeFileSync(DB, JSON.stringify(db));
   return db[key];
+}
+
+
+// ---- All-time Pyth posts via Sorsa search (POST /v3/search-tweets, 1 credit per page of ~20) ----
+// Query: from:<handle> (pyth OR $PYTH OR @PythNetwork OR #pyth), newest first, following next_cursor.
+// Cap: MAX_SEARCH_PAGES pages (~20 posts each) so one check can never spend more than that many search credits.
+const MAX_SEARCH_PAGES = 5;
+async function fetchAllPythPosts(name, timelinePosts) {
+  const query = 'from:' + name + ' (pyth OR $PYTH OR @PythNetwork OR #pyth)';
+  const seen = new Map();
+  let cursor = null, pages = 0, complete = false;
+  try {
+    while (pages < MAX_SEARCH_PAGES) {
+      const body = { query, order: 'latest' };
+      if (cursor) body.next_cursor = cursor;
+      const res = await sorsa('/search-tweets', body);
+      pages++;
+      for (const t of res.tweets || []) {
+        const id = String(t.id_str || t.id || '');
+        if (!id) continue;
+        const author = t.user && t.user.username;
+        if (author && author.toLowerCase() !== name.toLowerCase()) continue;
+        if (t.retweeted_status || /^RT @/.test(t.full_text || '')) continue;
+        if (!PYTH_RE.test(t.full_text || '')) continue;
+        if (!seen.has(id)) seen.set(id, t);
+      }
+      cursor = res.next_cursor || null;
+      if (!cursor || !(res.tweets || []).length) { complete = true; break; }
+    }
+  } catch (e) {
+    if (!seen.size) return { ok: false, pages, error: e.message };
+  }
+  for (const t of timelinePosts) {
+    const id = String(t.id_str || t.id || '');
+    if (id && PYTH_RE.test(t.full_text || '') && !seen.has(id)) seen.set(id, t);
+  }
+  return { ok: true, pages, complete, posts: [...seen.values()] };
 }
 
 // Static files from /public (index.html, styles, scripts, icons)
@@ -201,6 +239,55 @@ function contribution(posts, pythPosts) {
 }
 
 
+
+// Replace the recent-sample Pyth stats with all-time ones from search. On failure keep the recent
+// stats and mark scope 'recent' so the UI labels them as recent.
+async function applyAllTimePyth(entry, name, timelinePosts, tweetsCount) {
+  const ins = entry.insights;
+  const r = await fetchAllPythPosts(name, timelinePosts);
+  if (!r.ok) {
+    ins.pythScope = 'recent';
+    ins.searchPages = r.pages;
+    if (ins.contribution) ins.contribution.scope = 'recent';
+    return;
+  }
+  const all = r.posts;
+  const views = timelinePosts.map(reachOf).filter(v => v !== null);
+  const med = median(views);
+  const pythViews = all.map(reachOf).filter(v => v !== null);
+  const impressions = pythViews.reduce((a, v) => a + v, 0);
+  const successful = all.filter(t => { const v = reachOf(t); return v !== null && (v >= 1000 || (med > 0 && v >= 2 * med)); }).length;
+  const denom = tweetsCount > 0 ? tweetsCount : timelinePosts.length;
+  const share = denom ? Math.min(100, Math.round(all.length / denom * 1000) / 10) : 0;
+  const impressionsScore = Math.min(100, Math.log10(impressions + 1) / 5 * 100);
+  const successfulScore = Math.min(100, successful / 5 * 100);
+  const score = clamp((share * CONTRIB_WEIGHTS.share + impressionsScore * CONTRIB_WEIGHTS.impressions + successfulScore * CONTRIB_WEIGHTS.successful) / 100);
+  ins.pythScope = 'all';
+  ins.pythComplete = r.complete;
+  ins.searchPages = r.pages;
+  ins.pythPosts = all.length;
+  ins.pythShare = share;
+  ins.totalPosts = tweetsCount || null;
+  ins.topPyth = [...all].sort(byReach).slice(0, 5).map(packPost);
+  const dates = all.map(postDate).filter(Boolean).sort();
+  ins.pythFirstAt = dates[0] || null;
+  ins.pythLastAt = dates[dates.length - 1] || null;
+  const tags = new Map();
+  for (const t of all) {
+    const found = new Set((String(t.full_text || '').match(/[#$][\p{L}\p{N}_]+/gu) || []).map(x => x.toLowerCase()).filter(x => /\p{L}/u.test(x)));
+    if (/@pythnetwork\b/i.test(t.full_text || '')) found.add('@pythnetwork');
+    for (const tag of found) tags.set(tag, (tags.get(tag) || 0) + 1);
+  }
+  ins.topics = [...tags.entries()].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0])).slice(0, 8).map(([tag, count]) => ({ tag, count }));
+  ins.contribution = {
+    ...(ins.contribution || {}),
+    score, pythPosts: all.length, sampleSize: denom, impressions,
+    avgImpressions: pythViews.length ? Math.round(impressions / pythViews.length) : null,
+    successful, medianViews: Math.round(med), scope: 'all', complete: r.complete,
+    parts: { share: Math.round(share), impressions: Math.round(impressionsScore), successful: Math.round(successfulScore) }
+  };
+}
+
 // Only X profile-image URLs on pbs.twimg.com are ever fetched (no SSRF).
 function safeProfileImage(u) {
   if (typeof u !== 'string' || !u) return null;
@@ -261,7 +348,7 @@ http.createServer(async (req, res) => {
   if (url.pathname === '/api/leaderboard') {
     const rows = Object.values(db).filter(u => u && u.name).map(u => {
       const c = u.insights && u.insights.contribution;
-      return c ? { name: u.name, total: u.total, contribution: c.score, pythPosts: c.pythPosts, sampleSize: c.sampleSize, impressions: c.impressions, successful: c.successful }
+      return c ? { name: u.name, total: u.total, contribution: c.score, pythPosts: c.pythPosts, sampleSize: c.sampleSize, impressions: c.impressions, successful: c.successful, scope: c.scope || (u.insights && u.insights.pythScope) || 'recent' }
         : { name: u.name, total: u.total, contribution: null };
     });
     rows.sort((a, b) => {

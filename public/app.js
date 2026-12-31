@@ -394,9 +394,10 @@ async function generateScoreCardBlob(d) {
   // 5. Bottom 4-Stat Telemetry Row
   const ins = d.insights || {};
   const contrib = ins.contribution || {};
+  const allTime = ins.pythScope === 'all';
   const stats = [
-    [ins.pythPosts !== undefined ? fmt(ins.pythPosts) : '—', 'PYTH POSTS'],
-    [(contrib.impressions ?? ins.pythViews) !== null && (contrib.impressions ?? ins.pythViews) !== undefined ? fmt(contrib.impressions ?? ins.pythViews) : '—', 'PYTH IMPRESSIONS'],
+    [ins.pythPosts !== undefined ? fmt(ins.pythPosts) : '—', allTime ? 'ALL-TIME PYTH POSTS' : 'RECENT PYTH POSTS'],
+    [(contrib.impressions ?? ins.pythViews) !== null && (contrib.impressions ?? ins.pythViews) !== undefined ? fmt(contrib.impressions ?? ins.pythViews) : '—', allTime ? 'ALL-TIME IMPRESSIONS' : 'RECENT IMPRESSIONS'],
     [contrib.successful !== undefined ? fmt(contrib.successful) : '—', 'SUCCESSFUL POSTS'],
     [fmt(d.followers), 'FOLLOWERS']
   ];
@@ -625,11 +626,19 @@ function renderResult(d) {
   let insightsPanel;
   if (ins) {
     const c = ins.contribution || {};
+    const allTime = ins.pythScope === 'all';
+    const capped = allTime && ins.pythComplete === false;
+    const scopeNote = allTime
+      ? (capped ? 'All-time Pyth posts (newest ' + fmt(ins.pythPosts) + '+ found)' : 'All-time Pyth posts')
+      : 'Recent posts only';
+    const shareNote = allTime
+      ? (ins.pythShare || 0) + '% of ' + fmt(ins.totalPosts || c.sampleSize) + ' profile posts'
+      : (ins.pythShare || 0) + '% of ' + fmt(ins.sampleSize) + ' recent posts';
     const boxes = [
       c.score !== undefined ? h('div', { class: 'ins-box is-hero' }, h('b', { text: String(c.score) }), h('span', { text: 'Pyth Contribution' }), h('small', { text: 'Leaderboard ranking score' })) : null,
-      h('div', { class: 'ins-box' }, h('b', { text: fmt(ins.pythPosts) }), h('span', { text: 'Pyth Posts' }), h('small', { text: (ins.pythShare || 0) + '% of ' + fmt(ins.sampleSize) + ' sampled' })),
-      h('div', { class: 'ins-box' }, h('b', { text: (c.impressions ?? ins.pythViews) !== null && (c.impressions ?? ins.pythViews) !== undefined ? fmt(c.impressions ?? ins.pythViews) : '—' }), h('span', { text: 'Pyth Impressions' }), h('small', { text: 'Total views on Pyth posts' })),
-      h('div', { class: 'ins-box' }, h('b', { text: c.successful !== undefined ? fmt(c.successful) : '—' }), h('span', { text: 'Successful Posts' }), h('small', { text: 'Breakout Pyth tweets' })),
+      h('div', { class: 'ins-box' }, h('b', { text: fmt(ins.pythPosts) }), h('span', { text: allTime ? 'All-time Pyth Posts' : 'Recent Pyth Posts' }), h('small', { text: shareNote })),
+      h('div', { class: 'ins-box' }, h('b', { text: (c.impressions ?? ins.pythViews) !== null && (c.impressions ?? ins.pythViews) !== undefined ? fmt(c.impressions ?? ins.pythViews) : '—' }), h('span', { text: allTime ? 'All-time Pyth Impressions' : 'Recent Pyth Impressions' }), h('small', { text: allTime ? 'Total views on all Pyth posts' : 'Total views on recent Pyth posts' })),
+      h('div', { class: 'ins-box' }, h('b', { text: c.successful !== undefined ? fmt(c.successful) : '—' }), h('span', { text: 'Successful Posts' }), h('small', { text: allTime ? 'Breakout posts among all Pyth posts' : 'Breakout Pyth tweets (recent)' })),
       h('div', { class: 'ins-box' }, h('b', { text: ins.avgViews !== null && ins.avgViews !== undefined ? fmt(ins.avgViews) : '—' }), h('span', { text: 'Avg Views / Post' }), h('small', { text: 'Across sampled posts' }))
     ];
     const tags = Array.isArray(ins.topics) && ins.topics.length
@@ -638,7 +647,7 @@ function renderResult(d) {
     insightsPanel = h('section', { class: 'panel wide' },
       h('div', { class: 'panel-head' },
         h('h3', { text: 'Pyth Contribution Insights' }),
-        h('small', { text: ins.firstPostAt && ins.lastPostAt ? fmtDate(ins.firstPostAt) + ' – ' + fmtDate(ins.lastPostAt) : 'Recent original posts' })
+        h('small', { text: scopeNote + (allTime && ins.pythFirstAt && ins.pythLastAt ? ' · ' + fmtDate(ins.pythFirstAt) + ' – ' + fmtDate(ins.pythLastAt) : (!allTime && ins.firstPostAt && ins.lastPostAt ? ' · ' + fmtDate(ins.firstPostAt) + ' – ' + fmtDate(ins.lastPostAt) : '')) })
       ),
       h('div', { class: 'ins-grid' }, boxes),
       tags
@@ -678,9 +687,9 @@ function renderResult(d) {
     pythPostsPanel = h('section', { class: 'panel wide compact-posts' },
       h('div', { class: 'panel-head' },
         h('h3', { text: 'Best Pyth Posts' }),
-        h('small', { text: tp.length ? 'Top ' + tp.length + ' by reach · tap a row to open it on X' : 'No Pyth posts in sample' })
+        h('small', { text: tp.length ? 'Top ' + tp.length + ' by views · ' + (ins.pythScope === 'all' ? 'from all-time Pyth posts' : 'from recent posts') + ' · tap a row to open it on X' : 'No Pyth posts found' })
       ),
-      tp.length ? h('div', { class: 'post-list' }, tp.map((p, i) => postRow(p, i, 'Post'))) : h('p', { class: 'empty-note', text: 'No Pyth-related posts were found in the analysed sample.' })
+      tp.length ? h('div', { class: 'post-list' }, tp.map((p, i) => postRow(p, i, 'Post'))) : h('p', { class: 'empty-note', text: ins.pythScope === 'all' ? 'No Pyth-related posts were found on this profile.' : 'No Pyth-related posts were found in the recent posts.' })
     );
   }
 
@@ -783,7 +792,7 @@ async function loadBoard() {
           h('span', { class: 'lb-name' }, '@' + u.name, h('small', { class: 'lb-pulse', text: 'Pulse ' + u.total }))
         ),
         h('span', { class: 'lb-metrics' },
-          cell(u.pythPosts, 'Pyth posts'),
+          cell(u.pythPosts, u.scope === 'all' ? 'All-time Pyth' : 'Recent Pyth'),
           cell(u.impressions, 'Impressions'),
           cell(u.successful, 'Successful')
         ),
