@@ -1,5 +1,5 @@
 // Pyth Pulse: Node 20+, no packages. Run: node --env-file=.env server.js
-const http = require('http'), fs = require('fs');
+const http = require('http'), fs = require('fs'), path = require('path');
 const { SORSA_API_KEY, GROQ_API_KEY, PORT = 3000, GROQ_MODEL = 'openai/gpt-oss-20b' } = process.env;
 const DB = 'data.json', DAY = 864e5;
 const db = fs.existsSync(DB) ? JSON.parse(fs.readFileSync(DB)) : {};
@@ -75,16 +75,39 @@ async function analyse(name) {
   return db[key];
 }
 
+// Static files from /public (index.html, styles, scripts, icons)
+const PUBLIC = path.join(__dirname, 'public');
+const TYPES = {
+  '.html': 'text/html', '.css': 'text/css', '.js': 'text/javascript', '.svg': 'image/svg+xml',
+  '.png': 'image/png', '.jpg': 'image/jpeg', '.webp': 'image/webp', '.ico': 'image/x-icon',
+  '.json': 'application/json', '.webmanifest': 'application/manifest+json', '.txt': 'text/plain', '.woff2': 'font/woff2'
+};
+function serveStatic(pathname, res) {
+  let rel;
+  try { rel = decodeURIComponent(pathname); } catch { return false; }
+  if (rel === '/') rel = '/index.html';
+  const file = path.normalize(path.join(PUBLIC, rel));
+  if (!file.startsWith(PUBLIC + path.sep)) return false;
+  const ext = path.extname(file).toLowerCase();
+  if (!TYPES[ext] || !fs.existsSync(file) || !fs.statSync(file).isFile()) return false;
+  res.writeHead(200, {
+    'Content-Type': TYPES[ext] + (TYPES[ext].startsWith('text/') || ext === '.svg' || ext === '.json' ? '; charset=utf-8' : ''),
+    'Cache-Control': ext === '.html' ? 'no-cache' : 'public, max-age=3600',
+    'X-Content-Type-Options': 'nosniff'
+  });
+  res.end(fs.readFileSync(file));
+  return true;
+}
+
 const hits = new Map();
 setInterval(() => hits.clear(), 3600e3);
 
 http.createServer(async (req, res) => {
   const url = new URL(req.url, 'http://x');
   const send = (code, data, type = 'application/json') => {
-    res.writeHead(code, { 'Content-Type': type + '; charset=utf-8' });
+    res.writeHead(code, { 'Content-Type': type + '; charset=utf-8', 'Cache-Control': 'no-store' });
     res.end(type === 'application/json' ? JSON.stringify(data) : data);
   };
-  if (url.pathname === '/') return send(200, fs.readFileSync(__dirname + '/public/index.html'), 'text/html');
   if (url.pathname === '/api/leaderboard')
     return send(200, Object.values(db).sort((a, b) => b.total - a.total).slice(0, 50).map(u => ({ name: u.name, total: u.total })));
   if (url.pathname === '/api/profile') {
@@ -96,5 +119,6 @@ http.createServer(async (req, res) => {
     try { return send(200, await analyse(name)); }
     catch (e) { return send(502, { error: e.message }); }
   }
+  if ((req.method === 'GET' || req.method === 'HEAD') && !url.pathname.startsWith('/api/') && serveStatic(url.pathname, res)) return;
   send(404, { error: 'Not found' });
 }).listen(PORT, () => console.log('http://localhost:' + PORT));

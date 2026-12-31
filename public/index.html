@@ -1,64 +1,114 @@
 <!doctype html>
-<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Pyth Pulse</title>
-<style>
-:root{--bg:#140e26;--card:#201737;--ink:#f0ecff;--mute:#aca2cb;--acc:#b59bff;--line:#372b58;color-scheme:dark}
-*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.6 system-ui,sans-serif}
-main{max-width:44rem;margin:auto;padding:1.5rem 1rem}h1{margin:0}p,small{color:var(--mute)}
-form{display:flex;gap:.5rem}input,button{font:inherit;padding:.7rem .9rem;border-radius:8px;border:1px solid var(--line)}
-input{flex:1;min-width:0;background:var(--card);color:var(--ink)}button{background:var(--acc);color:var(--bg);border:0;font-weight:600;cursor:pointer}
-section{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:1.2rem;margin-top:1rem;overflow-wrap:anywhere}
-.big{font-size:3.5rem;font-weight:700;color:var(--acc)}progress{width:100%;accent-color:var(--acc)}
-</style></head><body><main>
-<h1>Pyth Pulse</h1><p>Community-built X scorecard. Not affiliated with Pyth, X or Sorsa.</p>
-<form id="f"><input id="u" placeholder="X username" aria-label="X username" required><button>Check score</button></form>
-<section id="card" hidden></section>
-<section><h2>Leaderboard</h2><ol id="board"></ol></section>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Pyth Pulse — Community X scorecard for the Pyth community</title>
+<meta name="description" content="Pyth Pulse checks any public X account and scores it on content quality, engagement, Sorsa strength and Pyth loyalty. A community-made tool built by @JACK__400.">
+<meta name="theme-color" content="#08050f">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Pyth Pulse">
+<meta property="og:title" content="Pyth Pulse — Community X scorecard">
+<meta property="og:description" content="Enter an X username to see its Pulse score: content quality, engagement, Sorsa strength and Pyth loyalty, plus badges and tips.">
+<meta property="og:image" content="https://pyth-pulse.onrender.com/og.png">
+<meta property="og:url" content="https://pyth-pulse.onrender.com/">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="Pyth Pulse — Community X scorecard">
+<meta name="twitter:description" content="Enter an X username to see its Pulse score: content quality, engagement, Sorsa strength and Pyth loyalty.">
+<meta name="twitter:image" content="https://pyth-pulse.onrender.com/og.png">
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="/styles.css">
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+<div class="bg" aria-hidden="true"><div class="orb orb-a"></div><div class="orb orb-b"></div><div class="orb orb-c"></div><div class="grid"></div><div class="noise"></div></div>
+
+<header class="nav" id="nav">
+  <div class="wrap nav-in">
+    <a class="brand" href="/" aria-label="Pyth Pulse home"><svg class="brand-mark" viewBox="0 0 64 64" aria-hidden="true"><defs><linearGradient id="bg1" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#9b6bff"/><stop offset="1" stop-color="#5b2fc4"/></linearGradient></defs><rect width="64" height="64" rx="16" fill="#120b22"/><rect x="1.5" y="1.5" width="61" height="61" rx="15" fill="none" stroke="url(#bg1)" stroke-width="3"/><path d="M8 34h10l5-14 8 26 6-18 4 6h15" fill="none" stroke="url(#bg1)" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/></svg><span>Pyth Pulse</span><span class="brand-tag">Community</span></a>
+    <nav class="nav-links" aria-label="Sections">
+      <a href="#how">How scoring works</a>
+      <a href="#leaderboard">Leaderboard</a>
+      <a href="#faq">FAQ</a>
+    </nav>
+    <a class="btn btn-ghost btn-sm" href="#check">Check a score</a>
+  </div>
+</header>
+
+<main id="main">
+  <section class="hero wrap" id="check">
+    <span class="eyebrow"><span class="dot"></span>Community X scorecard</span>
+    <h1>See the pulse of any <span class="grad">Pyth community</span> account</h1>
+    <p class="lead">Enter an X username to get a 0–100 Pulse score built from content quality, engagement, Sorsa strength and Pyth loyalty, with badges, tips and a spot on the community leaderboard.</p>
+    <form class="search" id="f" role="search" novalidate>
+      <label class="sr-only" for="u">X username</label>
+      <span class="search-at" aria-hidden="true">@</span>
+      <input id="u" name="u" placeholder="username" autocomplete="off" autocapitalize="off" spellcheck="false" maxlength="16" inputmode="text" required>
+      <button class="btn btn-primary" id="go" type="submit"><span>Check score</span><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg></button>
+    </form>
+    <p class="hero-note">Public accounts only · Each score is cached for 24 hours · No login needed</p>
+    <div class="chips" aria-hidden="true">
+      <span class="chip"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l1.9 5.1L19 10l-5.1 1.9L12 17l-1.9-5.1L5 10l5.1-1.9z"/></svg>AI content review</span>
+      <span class="chip"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>Engagement</span>
+      <span class="chip"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 17l6-6 4 4 8-8"/><path d="M14 7h7v7"/></svg>Sorsa strength</span>
+      <span class="chip"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 21s-7-4.4-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 11c0 5.6-7 10-7 10z"/></svg>Pyth loyalty</span>
+    </div>
+    <svg class="pulse-line" viewBox="0 0 760 70" preserveAspectRatio="none" aria-hidden="true"><defs><linearGradient id="pl" x1="0" x2="1"><stop offset="0" stop-color="#7142cf" stop-opacity="0"/><stop offset=".3" stop-color="#8b5cf6"/><stop offset=".7" stop-color="#c4b0ff"/><stop offset="1" stop-color="#7142cf" stop-opacity="0"/></linearGradient></defs><path d="M0 40h150l18-2 12 6 14-30 16 48 14-22h96l16-4 12 8 14-34 18 52 14-20h120l16-3 12 6 14-26 16 40 14-17h174"/></svg>
+  </section>
+
+  <section class="result wrap" id="result" hidden aria-live="polite"></section>
+
+  <section class="section wrap" id="how">
+    <div class="sec-head reveal"><div><p class="kicker">How scoring works</p><h2>Four signals, one Pulse score</h2><p class="sec-sub">Each check looks at the account's recent original posts (reposts are skipped) and combines four category scores using fixed weights.</p></div></div>
+    <div class="how-grid">
+      <article class="card how reveal"><div class="hi"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l1.9 5.1L19 10l-5.1 1.9L12 17l-1.9-5.1L5 10l5.1-1.9z"/><path d="M19 17l.8 2.2L22 20l-2.2.8L19 23l-.8-2.2L16 20l2.2-.8z"/></svg></div><h3>Content quality</h3><p>An AI model reads the recent posts and rates them for originality, accuracy and usefulness, from 0 to 100.</p><div class="wt"><b>35%</b><span class="track-bar"><i style="--w:100%"></i></span><span>weight</span></div></article>
+      <article class="card how reveal"><div class="hi"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg></div><h3>Engagement</h3><p>How often people interact: likes, replies and reposts compared with views on each recent post, averaged and scaled to 0–100.</p><div class="wt"><b>25%</b><span class="track-bar"><i style="--w:71%"></i></span><span>weight</span></div></article>
+      <article class="card how reveal"><div class="hi"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 17l6-6 4 4 8-8"/><path d="M14 7h7v7"/></svg></div><h3>Sorsa strength</h3><p>The account's score from Sorsa, an X analytics provider, compressed onto a 0–100 scale so very large scores don't dominate.</p><div class="wt"><b>20%</b><span class="track-bar"><i style="--w:57%"></i></span><span>weight</span></div></article>
+      <article class="card how reveal"><div class="hi"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 21s-7-4.4-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 11c0 5.6-7 10-7 10z"/></svg></div><h3>Pyth loyalty</h3><p>The share of recent original posts that mention Pyth, shown as a percentage. The more an account posts about Pyth, the higher this score.</p><div class="wt"><b>20%</b><span class="track-bar"><i style="--w:57%"></i></span><span>weight</span></div></article>
+    </div>
+    <div class="card formula reveal"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 8v4l3 2"/></svg><div><b>Pulse score</b> = the weighted average of the four categories. If a category can't be measured (for example, the AI review or Sorsa score is unavailable), it is left out and the other weights are rebalanced. Scores are a fun community signal, not an official rating.</div></div>
+    <div class="badge-legend">
+      <div class="badge reveal"><span class="bi"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 10L12 5 2 10l10 5 10-5z"/><path d="M6 12v5c0 1.7 2.7 3 6 3s6-1.3 6-3v-5"/></svg></span><span><b>Educator</b><span>Content quality of 75 or more</span></span></div>
+      <div class="badge reveal"><span class="bi"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 21s-7-4.4-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 11c0 5.6-7 10-7 10z"/></svg></span><span><b>Pyth Loyalist</b><span>At least 40% of recent posts mention Pyth</span></span></div>
+      <div class="badge reveal"><span class="bi"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 11.5a8.4 8.4 0 0 1-9 8.4 8.6 8.6 0 0 1-3.8-.9L3 21l1.9-5.1A8.4 8.4 0 1 1 21 11.5z"/></svg></span><span><b>Conversation Starter</b><span>Engagement of 70 or more</span></span></div>
+    </div>
+  </section>
+
+  <section class="section wrap" id="leaderboard">
+    <div class="sec-head reveal"><div><p class="kicker">Leaderboard</p><h2>Top Pulse scores</h2><p class="sec-sub">Accounts that have been checked on Pyth Pulse, ranked by their latest score. Select any row to open its full scorecard.</p></div><button class="btn btn-ghost btn-sm" id="lbRefresh" type="button">Refresh</button></div>
+    <div class="card lb reveal" id="board" role="table" aria-label="Leaderboard"><div class="lb-empty">Loading leaderboard…</div></div>
+  </section>
+
+  <section class="section wrap" id="faq">
+    <div class="sec-head reveal"><div><p class="kicker">FAQ</p><h2>Questions, answered</h2></div></div>
+    <div class="faq reveal">
+      <details><summary>What is Pyth Pulse?</summary><p>A community-made tool that gives any public X account a 0–100 score based on its recent posts, engagement, Sorsa score and how often it talks about Pyth. It was built by @JACK__400 for the Pyth community.</p></details>
+      <details><summary>Why hasn't my score changed?</summary><p>Each account's result is cached for 24 hours, so checking the same username again within a day shows the same score. After that, the next check calculates a fresh score and adds a point to the history.</p></details>
+      <details><summary>What does "Unavailable" mean for a category?</summary><p>It means that signal couldn't be measured for this check, for example if the AI review or the Sorsa score didn't come back. The remaining categories are rebalanced so the total is still out of 100.</p></details>
+      <details><summary>Why do I see "data provider limit reached"?</summary><p>Pyth Pulse uses Sorsa to read public X data, and that service has usage limits. When the limit is reached, new accounts can't be checked until it resets. Accounts checked in the last 24 hours still load from the cache.</p></details>
+      <details><summary>Is Pyth Pulse official?</summary><p>No. Pyth Pulse is a community project. It is not affiliated with, sponsored by or endorsed by Pyth Network, X or Sorsa.</p></details>
+      <details><summary>Can I share my result?</summary><p>Yes. Use "Copy link" to share a link that opens your scorecard directly, "Share on X" to post it, or "Download card" to save a PNG image of your result.</p></details>
+    </div>
+  </section>
 </main>
-<script>
-const $ = id => document.getElementById(id);
-const el = (tag, text, parent) => { const e = document.createElement(tag); e.textContent = text; parent.append(e); return e; };
-async function board() {
-  const list = await (await fetch('/api/leaderboard')).json();
-  $('board').replaceChildren();
-  list.forEach(u => el('li', '@' + u.name + ': ' + u.total, $('board')));
-}
-function image(d) {
-  const c = document.createElement('canvas'); c.width = 1200; c.height = 675;
-  const x = c.getContext('2d');
-  x.fillStyle = '#201737'; x.fillRect(0, 0, 1200, 675);
-  x.fillStyle = '#f0ecff'; x.font = '600 56px sans-serif'; x.fillText('Pyth Pulse  @' + d.name, 80, 130);
-  x.fillStyle = '#b59bff'; x.font = '700 220px sans-serif'; x.fillText(d.total, 80, 400);
-  x.fillStyle = '#f0ecff'; x.font = '40px sans-serif';
-  x.fillText('Sorsa Score: ' + (d.sorsaScore === null ? 'n/a' : Math.round(d.sorsaScore)), 80, 500);
-  x.fillText(d.badges.join(', '), 80, 570);
-  const a = document.createElement('a'); a.href = c.toDataURL(); a.download = d.name + '-pulse.png'; a.click();
-}
-$('f').onsubmit = async e => {
-  e.preventDefault();
-  const card = $('card'); card.hidden = false; card.textContent = 'Checking…';
-  try {
-    const r = await fetch('/api/profile?u=' + encodeURIComponent($('u').value.trim()));
-    const d = await r.json();
-    if (!r.ok) throw new Error(d.error);
-    card.replaceChildren();
-    el('h2', '@' + d.name, card);
-    el('div', d.total + ' / 100', card).className = 'big';
-    el('p', 'Sorsa Score: ' + (d.sorsaScore === null ? 'not available' : Math.round(d.sorsaScore)) + ' · Followers: ' + d.followers + ' · Total posts: ' + d.posts + ' · Avg. likes (recent): ' + d.likes, card);
-    el('p', d.badges.join(' · '), card);
-    for (const [k, v] of Object.entries(d.parts)) {
-      el('div', k + ': ' + (v === null ? 'unavailable' : v), card);
-      if (v !== null) { const p = el('progress', '', card); p.max = 100; p.value = v; }
-    }
-    el('h3', 'Progress', card);
-    d.history.forEach(h => el('div', h.date + ': ' + h.total, card));
-    el('h3', 'Top recent posts', card);
-    d.top.forEach(t => el('p', t.text + ' (' + t.likes + ' likes)', card));
-    el('h3', 'Tips', card);
-    d.tips.forEach(t => el('p', t, card));
-    el('button', 'Download share card', card).onclick = () => image(d);
-    board();
-  } catch (err) { card.textContent = err.message; }
-};
-board();
-</script></body></html>
+
+<footer class="footer">
+  <div class="wrap foot-in">
+    <div>
+      <div class="foot-brand"><svg class="brand-mark" viewBox="0 0 64 64" aria-hidden="true"><defs><linearGradient id="bg2" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#9b6bff"/><stop offset="1" stop-color="#5b2fc4"/></linearGradient></defs><rect width="64" height="64" rx="16" fill="#120b22"/><rect x="1.5" y="1.5" width="61" height="61" rx="15" fill="none" stroke="url(#bg1)" stroke-width="3"/><path d="M8 34h10l5-14 8 26 6-18 4 6h15" fill="none" stroke="url(#bg1)" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/></svg><span>Pyth Pulse</span></div>
+      <p class="foot-note">A community-made tool for Pyth community members. Not affiliated with or endorsed by Pyth Network, X or Sorsa. Scores are for fun and reflection, not an official rating.</p>
+    </div>
+    <div class="foot-links">
+      <a href="#how">How scoring works</a>
+      <a href="#leaderboard">Leaderboard</a>
+      <a href="https://x.com/JACK__400" target="_blank" rel="noopener">Built by @JACK__400</a>
+    </div>
+  </div>
+</footer>
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+<script src="/app.js" defer></script>
+</body>
+</html>
