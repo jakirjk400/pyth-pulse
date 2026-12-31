@@ -1,12 +1,14 @@
 // Pyth Pulse: Node 20+, no packages. Run: node --env-file=.env server.js
 const http = require('http'), fs = require('fs'), path = require('path');
-const { SORSA_API_KEY, GROQ_API_KEY, PORT = 3000, GROQ_MODEL = 'openai/gpt-oss-20b' } = process.env;
+const { SORSA_API_KEY, WEIR_API_KEY, GROQ_API_KEY, PORT = 3000, GROQ_MODEL = 'openai/gpt-oss-20b' } = process.env;
+const WEIR_BASE = process.env.WEIR_BASE || 'https://api.weirapp.io'; // override only for local mock tests
+const SORSA_BASE = process.env.SORSA_BASE || 'https://api.sorsa.io/v3';
 const DB = 'data.json', DAY = 864e5;
 const db = fs.existsSync(DB) ? JSON.parse(fs.readFileSync(DB)) : {};
 const clamp = n => Math.max(0, Math.min(100, Math.round(Number(n) || 0)));
 
 async function sorsa(path, body) {
-  const r = await fetch('https://api.sorsa.io/v3' + path, {
+  const r = await fetch(SORSA_BASE + path, {
     method: body ? 'POST' : 'GET',
     headers: { ApiKey: SORSA_API_KEY, 'Content-Type': 'application/json' },
     body: body && JSON.stringify(body)
@@ -39,10 +41,10 @@ async function judge(texts) {
 
 async function analyse(name) {
   const key = name.toLowerCase(), old = db[key];
-  if (old && Date.now() - old.at < DAY) return old;
-  const user = await sorsa('/info?username=' + name);
-  const timeline = await sorsa('/user-tweets', { username: name });
-  const score = await sorsa('/score?username=' + name).catch(() => null);
+  // Full 24h cache, except when the all-time Pyth search fell back to recent posts: retry after 1h.
+  if (old && Date.now() - old.at < (old.insights && old.insights.pythScope === 'recent' ? 3600e3 : DAY)) return old;
+  const base = await loadProfile(name);
+  const { user, timeline, score } = base;
   const posts = (timeline.tweets || []).filter(t => !t.retweeted_status);
   const n = posts.length || 1;
   const likes = posts.reduce((a, t) => a + (t.likes_count || 0), 0) / n;
@@ -88,40 +90,126 @@ async function analyse(name) {
 }
 
 
-// ---- All-time Pyth posts via Sorsa search (POST /v3/search-tweets, 1 credit per page of ~20) ----
-// Query: from:<handle> (pyth OR $PYTH OR @PythNetwork OR #pyth), newest first, following next_cursor.
-// Cap: MAX_SEARCH_PAGES pages (~20 posts each) so one check can never spend more than that many search credits.
-const MAX_SEARCH_PAGES = 5;
+// ---- Profile + recent posts: Sorsa first (3 credits), Weir if Sorsa fails or is out of credits ----
+// Weir profile: GET /v1/x/users/{u} (3 credits). Recent posts+replies: GET /v1/x/users/{u}/replies (1 + 2 + 1/post).
+// Sorsa strength score only exists on Sorsa; when unavailable it is null and the other pillars are reweighted.
+function weirToSorsaPost(p) {
+  return {
+    id_str: String(p.id), full_text: p.text || '',
+    likes_count: num(p.likeCount), retweet_count: num(p.retweetCount), reply_count: num(p.replyCount), quote_count: num(p.quoteCount),
+    view_count: p.viewCount === undefined || p.viewCount === null ? null : num(p.viewCount),
+    created_at: p.createdAt || null,
+    is_reply: !!p.inReplyToId, in_reply_to_tweet_id: p.inReplyToId || null,
+    retweeted_status: p.retweetedPost ? { id_str: String(p.retweetedPost.id) } : undefined,
+    user: p.author ? { username: p.author.username } : undefined
+  };
+}
+async function weir(path, body) {
+  if (!WEIR_API_KEY) throw new Error('WEIR_API_KEY not set');
+  const r = await fetch(WEIR_BASE + path, {
+    method: body ? 'POST' : 'GET',
+    headers: { Authorization: 'Bearer ' + WEIR_API_KEY, 'Content-Type': 'application/json' },
+    body: body && JSON.stringify(body),
+    signal: AbortSignal.timeout(30000)
+  });
+  const charged = Number(r.headers.get('x-credits-charged') || 0);
+  if (!r.ok) {
+    const err = new Error('Weir ' + r.status);
+    err.status = r.status;
+    err.retryAfter = Number(r.headers.get('retry-after') || 0);
+    throw err;
+  }
+  const j = await r.json();
+  j.__charged = charged;
+  return j;
+}
+async function loadProfile(name) {
+  let sorsaErr = null;
+  if (SORSA_API_KEY) {
+    try {
+      const user = await sorsa('/info?username=' + name);
+      const timeline = await sorsa('/user-tweets', { username: name });
+      const score = await sorsa('/score?username=' + name).catch(() => null);
+      return { user, timeline, score, source: 'sorsa' };
+    } catch (e) {
+      sorsaErr = e;
+      if (/not found/i.test(e.message)) throw e;
+    }
+  }
+  if (!WEIR_API_KEY) throw sorsaErr || new Error('X lookup service is not configured.');
+  try {
+    const prof = await weir('/v1/x/users/' + encodeURIComponent(name));
+    const tl = await weir('/v1/x/users/' + encodeURIComponent(name) + '/replies?limit=20');
+    const u = prof.data || {};
+    const user = {
+      username: u.username || name, name: u.name || null, followers_count: u.followersCount || 0,
+      tweets_count: u.statusesCount || 0, profile_image_url: u.profileImageUrl || '', created_at: u.createdAt || null
+    };
+    return { user, timeline: { tweets: (tl.data || []).map(weirToSorsaPost) }, score: null, source: 'weir', weirCharged: (prof.__charged || 0) + (tl.__charged || 0) };
+  } catch (e) {
+    if (e.status === 404) throw new Error('X account not found. Please check the username and try again.');
+    throw new Error('X lookup service is temporarily out of credits or rate-limited. Please try again later.');
+  }
+}
+
+// ---- All-time Pyth posts via Weir full-history search (POST /v1/x/search) ----
+// Query: from:<handle> (pyth OR $PYTH OR @PythNetwork OR #pyth), sort latest, follow meta.nextCursor until null.
+// Cost: 1 credit per call + 1 per post returned (~20 posts per page).
+// Safety cap: MAX_PYTH_POSTS posts; the UI/card show "+" only when this cap (or an early stop) is hit.
+const MAX_PYTH_POSTS = 3000;
+const MAX_WEIR_PAGES = 200;
+const WEIR_PAGE_DELAY_MS = 2500;
+const WEIR_SEARCH_BUDGET_MS = 150000;
 async function fetchAllPythPosts(name, timelinePosts) {
+  if (!WEIR_API_KEY) return { ok: false, pages: 0, error: 'WEIR_API_KEY not set' };
   const query = 'from:' + name + ' (pyth OR $PYTH OR @PythNetwork OR #pyth)';
   const seen = new Map();
-  let cursor = null, pages = 0, complete = false;
+  let cursor = null, pages = 0, complete = false, capped = false, charged = 0, failed = false;
+  const started = Date.now();
+  let retried = false;
   try {
-    while (pages < MAX_SEARCH_PAGES) {
-      const body = { query, order: 'latest' };
-      if (cursor) body.next_cursor = cursor;
-      const res = await sorsa('/search-tweets', body);
+    while (pages < MAX_WEIR_PAGES) {
+      const body = { query, limit: 100, sort: 'latest' };
+      if (cursor) body.cursor = cursor;
+      if (pages) await new Promise(r => setTimeout(r, WEIR_PAGE_DELAY_MS)); // pace pages: free-tier search gets 429 when busy
+      let res;
+      try { res = await weir('/v1/x/search', body); }
+      catch (e) {
+        // 429: wait at most one retry-after, and only if it is short (<= 30s); otherwise stop and keep a partial result.
+        const wait = e.retryAfter || 0;
+        if (e.status === 429 && !retried && wait > 0 && wait <= 30 && Date.now() - started < WEIR_SEARCH_BUDGET_MS) {
+          retried = true;
+          await new Promise(r => setTimeout(r, wait * 1000));
+          res = await weir('/v1/x/search', body);
+        } else throw e;
+      }
       pages++;
-      for (const t of res.tweets || []) {
-        const id = String(t.id_str || t.id || '');
+      charged += res.__charged || 0;
+      for (const p of res.data || []) {
+        const t = weirToSorsaPost(p);
+        const id = t.id_str;
         if (!id) continue;
         const author = t.user && t.user.username;
         if (author && author.toLowerCase() !== name.toLowerCase()) continue;
-        if (t.retweeted_status || /^RT @/.test(t.full_text || '')) continue;
-        if (!PYTH_RE.test(t.full_text || '')) continue;
+        if (t.retweeted_status || /^RT @/.test(t.full_text)) continue;
+        if (!PYTH_RE.test(t.full_text)) continue;
         if (!seen.has(id)) seen.set(id, t);
       }
-      cursor = res.next_cursor || null;
-      if (!cursor || !(res.tweets || []).length) { complete = true; break; }
+      cursor = (res.meta && res.meta.nextCursor) || null;
+      if (!cursor) { complete = true; break; }
+      if (seen.size >= MAX_PYTH_POSTS) { capped = true; break; }
     }
+    if (!complete && !capped) capped = true; // page safety limit reached
   } catch (e) {
-    if (!seen.size) return { ok: false, pages, error: e.message };
+    // Search failed (e.g. 429 busy, out of credits): keep whatever was found plus the recent timeline's Pyth posts,
+    // marked partial (" + ") so the check still succeeds and the result is cached.
+    failed = true;
   }
   for (const t of timelinePosts) {
     const id = String(t.id_str || t.id || '');
-    if (id && PYTH_RE.test(t.full_text || '') && !seen.has(id)) seen.set(id, t);
+    if (id && !t.retweeted_status && PYTH_RE.test(t.full_text || '') && !seen.has(id)) seen.set(id, t);
   }
-  return { ok: true, pages, complete, posts: [...seen.values()] };
+  return { ok: true, pages, complete: complete && !failed, capped: capped || failed, charged, posts: [...seen.values()] };
 }
 
 // Static files from /public (index.html, styles, scripts, icons)

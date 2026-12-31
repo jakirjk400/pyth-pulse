@@ -360,7 +360,7 @@ async function generateScoreCardBlob(d) {
   const bx = 436, bw = 520;
   let by = 434;
   for (const [label, meta] of Object.entries(CATS)) {
-    const val = d.parts && d.parts[label] !== null && d.parts[label] !== undefined ? Number(d.parts[label]) : 0;
+    const val = d.parts && d.parts[label] !== null && d.parts[label] !== undefined ? Number(d.parts[label]) : null;
     ctx.fillStyle = '#f7f5ff';
     ctx.font = '700 20px "Plus Jakarta Sans", sans-serif';
     const shown = meta.label || label;
@@ -372,7 +372,7 @@ async function generateScoreCardBlob(d) {
     ctx.textAlign = 'right';
     ctx.fillStyle = '#2ee8a5';
     ctx.font = '700 22px "JetBrains Mono", monospace';
-    ctx.fillText(String(val), bx + bw, by);
+    ctx.fillText(val === null ? '—' : String(val), bx + bw, by);
     ctx.textAlign = 'left';
 
     roundRect(ctx, bx, by + 12, bw, 14, 7);
@@ -396,7 +396,7 @@ async function generateScoreCardBlob(d) {
   const contrib = ins.contribution || {};
   const allTime = ins.pythScope === 'all';
   const stats = [
-    [ins.pythPosts !== undefined ? fmt(ins.pythPosts) : '—', allTime ? 'ALL-TIME PYTH POSTS' : 'RECENT PYTH POSTS'],
+    [ins.pythPosts !== undefined ? fmt(ins.pythPosts) + (allTime && ins.pythComplete === false ? '+' : '') : '—', allTime ? 'ALL-TIME PYTH POSTS' : 'RECENT PYTH POSTS'],
     [(contrib.impressions ?? ins.pythViews) !== null && (contrib.impressions ?? ins.pythViews) !== undefined ? fmt(contrib.impressions ?? ins.pythViews) : '—', allTime ? 'ALL-TIME IMPRESSIONS' : 'RECENT IMPRESSIONS'],
     [contrib.successful !== undefined ? fmt(contrib.successful) : '—', 'SUCCESSFUL POSTS'],
     [fmt(d.followers), 'FOLLOWERS']
