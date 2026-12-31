@@ -69,7 +69,9 @@ async function analyse(name) {
     posts: user.tweets_count || 0, likes: Math.round(likes), sorsaScore, parts, total, badges, history,
     tips: ai && Array.isArray(ai.tips) ? ai.tips.slice(0, 3) : [],
     top: [...posts].sort((a, b) => (b.likes_count || 0) - (a.likes_count || 0)).slice(0, 3)
-      .map(t => ({ text: t.full_text, likes: t.likes_count || 0 }))
+      .map(t => ({ text: t.full_text, likes: t.likes_count || 0, ...postInfo(t) })),
+    // Extra community stats computed from the same timeline response (no extra Sorsa calls)
+    insights: buildInsights(posts)
   };
   fs.writeFileSync(DB, JSON.stringify(db));
   return db[key];
@@ -99,6 +101,96 @@ function serveStatic(pathname, res) {
   return true;
 }
 
+
+// ---- Post details & Pyth insights (computed from the timeline already fetched) ----
+const PYTH_RE = /\bpyth/i; // matches Pyth, $PYTH, @PythNetwork, Pythenians... case-insensitive
+const num = v => { const n = Number(v); return Number.isFinite(n) ? n : 0; };
+function postDate(t) {
+  const ms = Date.parse(t.created_at || '');
+  return Number.isFinite(ms) ? new Date(ms).toISOString() : null;
+}
+function postInfo(t) {
+  const id = t.id_str || t.id;
+  return {
+    id: id ? String(id) : null,
+    views: t.view_count === undefined || t.view_count === null ? null : num(t.view_count),
+    reposts: num(t.retweet_count), replies: num(t.reply_count), quotes: num(t.quote_count),
+    createdAt: postDate(t)
+  };
+}
+const interactions = t => num(t.likes_count) + num(t.retweet_count) + num(t.reply_count) + num(t.quote_count);
+const reachOf = t => (t.view_count === undefined || t.view_count === null) ? null : num(t.view_count);
+function byReach(a, b) {
+  const va = reachOf(a), vb = reachOf(b);
+  if (va !== null && vb !== null && va !== vb) return vb - va;
+  return interactions(b) - interactions(a);
+}
+const packPost = t => ({ text: t.full_text || '', likes: num(t.likes_count), ...postInfo(t) });
+function buildInsights(posts) {
+  const n = posts.length;
+  const pythPosts = posts.filter(t => PYTH_RE.test(t.full_text || ''));
+  const withViews = posts.filter(t => reachOf(t) !== null);
+  const dates = posts.map(postDate).filter(Boolean).map(d => Date.parse(d)).sort((a, b) => a - b);
+  const spanDays = dates.length >= 2 ? (dates[dates.length - 1] - dates[0]) / DAY : null;
+  const tags = new Map();
+  for (const t of pythPosts) {
+    // hashtags and cashtags, skipping plain amounts like $50 or #453
+    const found = new Set((String(t.full_text || '').match(/[#$][\p{L}\p{N}_]+/gu) || []).map(x => x.toLowerCase()).filter(x => /\p{L}/u.test(x)));
+    if (/@pythnetwork\b/i.test(t.full_text || '')) found.add('@pythnetwork');
+    for (const tag of found) tags.set(tag, (tags.get(tag) || 0) + 1);
+  }
+  const round1 = x => Math.round(x * 10) / 10;
+  return {
+    sampleSize: n,
+    pythPosts: pythPosts.length,
+    pythShare: n ? round1(pythPosts.length / n * 100) : 0,
+    avgViews: withViews.length ? Math.round(withViews.reduce((a, t) => a + reachOf(t), 0) / withViews.length) : null,
+    avgInteractions: n ? round1(posts.reduce((a, t) => a + interactions(t), 0) / n) : null,
+    avgEngagementRate: withViews.length ? Math.round(withViews.reduce((a, t) => a + interactions(t) / Math.max(reachOf(t), 1), 0) / withViews.length * 1000) / 10 : null,
+    repliesInSample: posts.filter(t => t.is_reply || t.in_reply_to_tweet_id).length,
+    firstPostAt: dates.length ? new Date(dates[0]).toISOString() : null,
+    lastPostAt: dates.length ? new Date(dates[dates.length - 1]).toISOString() : null,
+    spanDays: spanDays === null ? null : round1(spanDays),
+    postsPerWeek: spanDays && spanDays >= 1 ? round1(n / spanDays * 7) : null,
+    topics: [...tags.entries()].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0])).slice(0, 8).map(([tag, count]) => ({ tag, count })),
+    topReach: [...posts].sort(byReach).slice(0, 5).map(packPost),
+    topPyth: [...pythPosts].sort(byReach).slice(0, 5).map(packPost),
+    rankedBy: withViews.length ? 'views' : 'interactions',
+    contribution: contribution(posts, pythPosts)
+  };
+}
+
+
+// Pyth Contribution Score (0-100), used to rank the leaderboard.
+// Successful Pyth post: a Pyth-related post with >= 1,000 views, or with views >= 2x the
+// account's median views across all analysed posts.
+// Score = 40% Pyth post share + 35% Pyth impressions (log scaled, 100k impressions = 100)
+//       + 25% successful posts (5 or more successful Pyth posts = 100).
+const CONTRIB_WEIGHTS = { share: 40, impressions: 35, successful: 25 };
+function median(arr) {
+  if (!arr.length) return 0;
+  const a = [...arr].sort((x, y) => x - y), m = Math.floor(a.length / 2);
+  return a.length % 2 ? a[m] : (a[m - 1] + a[m]) / 2;
+}
+function contribution(posts, pythPosts) {
+  const n = posts.length;
+  const views = posts.map(reachOf).filter(v => v !== null);
+  const med = median(views);
+  const pythViews = pythPosts.map(reachOf).filter(v => v !== null);
+  const impressions = pythViews.reduce((a, v) => a + v, 0);
+  const successful = pythPosts.filter(t => { const v = reachOf(t); return v !== null && (v >= 1000 || (med > 0 && v >= 2 * med)); }).length;
+  const shareScore = n ? pythPosts.length / n * 100 : 0;
+  const impressionsScore = Math.min(100, Math.log10(impressions + 1) / 5 * 100);
+  const successfulScore = Math.min(100, successful / 5 * 100);
+  const score = clamp((shareScore * CONTRIB_WEIGHTS.share + impressionsScore * CONTRIB_WEIGHTS.impressions + successfulScore * CONTRIB_WEIGHTS.successful) / 100);
+  return {
+    score, pythPosts: pythPosts.length, sampleSize: n,
+    impressions, avgImpressions: pythViews.length ? Math.round(impressions / pythViews.length) : null,
+    successful, medianViews: Math.round(med),
+    parts: { share: Math.round(shareScore), impressions: Math.round(impressionsScore), successful: Math.round(successfulScore) }
+  };
+}
+
 const hits = new Map();
 setInterval(() => hits.clear(), 3600e3);
 
@@ -109,7 +201,20 @@ http.createServer(async (req, res) => {
     res.end(type === 'application/json' ? JSON.stringify(data) : data);
   };
   if (url.pathname === '/api/leaderboard')
-    return send(200, Object.values(db).sort((a, b) => b.total - a.total).slice(0, 50).map(u => ({ name: u.name, total: u.total })));
+    {
+      // Ranked by Pyth Contribution Score; entries without it (older cache) go last, ordered by Pulse score.
+      const rows = Object.values(db).filter(u => u && u.name).map(u => {
+        const c = u.insights && u.insights.contribution;
+        return c ? { name: u.name, total: u.total, contribution: c.score, pythPosts: c.pythPosts, sampleSize: c.sampleSize, impressions: c.impressions, successful: c.successful }
+          : { name: u.name, total: u.total, contribution: null };
+      });
+      rows.sort((a, b) => {
+        if ((a.contribution === null) !== (b.contribution === null)) return a.contribution === null ? 1 : -1;
+        if (a.contribution !== null && b.contribution !== a.contribution) return b.contribution - a.contribution;
+        return (b.total || 0) - (a.total || 0);
+      });
+      return send(200, rows.slice(0, 50));
+    }
   if (url.pathname === '/api/profile') {
     const name = (url.searchParams.get('u') || '').replace(/^@/, '');
     if (!/^\w{1,15}$/.test(name)) return send(400, { error: 'Invalid username' });

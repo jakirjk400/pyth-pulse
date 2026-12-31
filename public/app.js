@@ -236,17 +236,92 @@ function renderProfile(d) {
     chart(hist),
     hist.length < 2 ? h('p', { class: 'empty-note', text: 'Only one day recorded so far. A new point is added each day this account is checked again after its 24-hour cache expires.' }) : null);
 
-  const top = Array.isArray(d.top) ? d.top : [];
-  const postsBlock = h('section', { class: 'card block wide' },
-    h('div', { class: 'panel-head' }, h('h3', { text: 'Top recent posts' }),
-      h('a', { class: 'btn btn-ghost btn-sm', href: 'https://x.com/' + encodeURIComponent(name), target: '_blank', rel: 'noopener' }, 'View @' + name + ' on X', svg(ICONS.ext))),
-    top.length ? h('div', { class: 'posts' }, top.map((t, i) => h('a', { class: 'post', href: 'https://x.com/' + encodeURIComponent(name), target: '_blank', rel: 'noopener', 'aria-label': 'Open @' + name + ' on X' },
-      h('div', { class: 'post-head' }, h('span', { class: 'post-rank', text: '#' + (i + 1) }), h('span', { text: '@' + name })),
+  const ins = d.insights && typeof d.insights === 'object' ? d.insights : null;
+  const profileUrl = 'https://x.com/' + encodeURIComponent(name);
+  const postUrl = t => t && t.id && /^\d+$/.test(String(t.id)) ? profileUrl + '/status/' + t.id : profileUrl;
+  const fmtDate = iso => { if (!iso) return ''; const dt = new Date(iso); return isNaN(dt) ? '' : dt.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' }); };
+  const metric = (icon, val, label) => val === null || val === undefined ? null : h('span', { class: 'metric', title: label }, svg(icon), h('b', { text: fmt(val) }), h('span', { class: 'sr-only', text: ' ' + label }));
+  const MI = {
+    views: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg>',
+    repost: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M17 2l4 4-4 4"/><path d="M3 11V9a3 3 0 0 1 3-3h15"/><path d="M7 22l-4-4 4-4"/><path d="M21 13v2a3 3 0 0 1-3 3H3"/></svg>',
+    reply: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 11.5a8.4 8.4 0 0 1-9 8.4 8.6 8.6 0 0 1-3.8-.9L3 21l1.9-5.1A8.4 8.4 0 1 1 21 11.5z"/></svg>'
+  };
+  function postCard(t, i) {
+    const direct = !!(t.id && /^\d+$/.test(String(t.id)));
+    return h('a', { class: 'post', href: postUrl(t), target: '_blank', rel: 'noopener', 'aria-label': direct ? 'Open this post by @' + name + ' on X' : 'Open @' + name + ' on X' },
+      h('div', { class: 'post-head' }, h('span', { class: 'post-rank', text: '#' + (i + 1) }), h('span', { text: fmtDate(t.createdAt) || '@' + name })),
       h('p', { text: cleanPost(t.text) || '(no text)' }),
-      h('div', { class: 'post-foot' }, h('span', { class: 'likes' }, svg(ICONS.heart), fmt(t.likes) + (t.likes === 1 ? ' like' : ' likes')), h('span', {}, 'Open on X')))))
-      : h('p', { class: 'empty-note', text: 'No recent original posts were found.' }));
+      h('div', { class: 'post-metrics' },
+        metric(MI.views, t.views, 'views'),
+        metric(ICONS.heart, t.likes, 'likes'),
+        metric(MI.repost, t.reposts, 'reposts'),
+        metric(MI.reply, t.replies, 'replies')),
+      h('div', { class: 'post-foot' }, h('span', {}, '@' + name), h('span', { class: 'open' }, direct ? 'View post on X' : 'Open profile on X', svg(ICONS.ext))));
+  }
+  const viewProfile = h('a', { class: 'btn btn-ghost btn-sm', href: profileUrl, target: '_blank', rel: 'noopener' }, 'View @' + name + ' on X', svg(ICONS.ext));
 
-  result.replaceChildren(h('div', { class: 'result-grid' }, profile, side), h('div', { class: 'blocks' }, tipsBlock, histBlock, postsBlock));
+  // Pyth contribution insights
+  let insightsBlock;
+  if (ins) {
+    const tiles = [
+      [fmt(ins.pythPosts) + ' / ' + fmt(ins.sampleSize), 'Pyth posts out of the last ' + fmt(ins.sampleSize) + ' posts analysed'],
+      [(ins.pythShare ?? 0) + '%', 'Share of analysed posts that mention Pyth'],
+      [ins.avgViews === null || ins.avgViews === undefined ? 'n/a' : fmt(ins.avgViews), 'Avg. views per analysed post'],
+      [ins.avgEngagementRate === null || ins.avgEngagementRate === undefined ? 'n/a' : ins.avgEngagementRate + '%', 'Avg. engagement rate (interactions ÷ views)'],
+      [ins.avgInteractions === null || ins.avgInteractions === undefined ? 'n/a' : String(ins.avgInteractions), 'Avg. interactions per post (likes, reposts, replies, quotes)'],
+      [ins.postsPerWeek === null || ins.postsPerWeek === undefined ? 'n/a' : String(ins.postsPerWeek), ins.spanDays ? 'Posts per week across the ' + ins.spanDays + '-day sample window' : 'Posts per week (sample window too short)']
+    ];
+    const topics = (Array.isArray(ins.topics) ? ins.topics : []).filter(t => /\p{L}/u.test(String(t.tag || '')));
+    const c = ins.contribution && typeof ins.contribution === 'object' ? ins.contribution : null;
+    insightsBlock = h('section', { class: 'card block wide insights' },
+      h('div', { class: 'panel-head' }, h('h3', { text: 'Pyth contribution insights' }), h('small', { text: 'Based on the last ' + fmt(ins.sampleSize) + ' posts analysed' })),
+      h('div', { class: 'pyth-count' },
+        h('div', { class: 'pc-num' }, h('b', { text: fmt(ins.pythPosts) }), h('span', { text: ' of ' + fmt(ins.sampleSize) })),
+        h('div', {}, h('b', { text: 'Pyth-related posts in the sample' }), h('p', { text: fmt(ins.pythPosts) + ' of the last ' + fmt(ins.sampleSize) + ' posts analysed mention Pyth ($PYTH, @PythNetwork or similar), ' + (ins.pythShare ?? 0) + '% of the sample. This covers only the recent posts checked, not the account\'s all-time history.' }))),
+      c ? h('div', { class: 'contrib' },
+        h('div', { class: 'contrib-score' }, h('b', { text: String(c.score) }), h('span', { text: '/ 100' })),
+        h('div', { class: 'contrib-body' }, h('b', { text: 'Pyth Contribution Score' }),
+          h('p', { text: 'Used for the leaderboard. Combines Pyth post share (40%), Pyth impressions (35%) and successful Pyth posts (25%).' }),
+          h('div', { class: 'contrib-parts' },
+            h('span', {}, 'Pyth posts ', h('b', { text: fmt(c.pythPosts) + '/' + fmt(c.sampleSize) })),
+            h('span', {}, 'Pyth impressions ', h('b', { text: fmt(c.impressions) })),
+            h('span', {}, 'Avg. per Pyth post ', h('b', { text: c.avgImpressions === null || c.avgImpressions === undefined ? 'n/a' : fmt(c.avgImpressions) })),
+            h('span', {}, 'Successful Pyth posts ', h('b', { text: fmt(c.successful) }))))) : h('p', { class: 'empty-note', text: 'The Pyth Contribution Score for the leaderboard will appear here the next time this score is refreshed, after its 24-hour cache expires.' }),
+      h('div', { class: 'tiles' }, tiles.slice(2).map(([v, l]) => h('div', { class: 'tile' }, h('b', { text: v }), h('span', { text: l })))),
+      h('div', { class: 'topics' }, h('span', { class: 'topics-label', text: 'Most-used tags in Pyth posts' }),
+        topics.length ? topics.map(t => h('span', { class: 'topic' }, t.tag, h('b', { text: '×' + t.count }))) : h('span', { class: 'empty-note', text: ins.pythPosts ? 'No hashtags or cashtags found in the Pyth posts.' : 'No Pyth posts in this sample.' })),
+      ins.firstPostAt && ins.lastPostAt ? h('p', { class: 'empty-note sample-range', text: 'Sample window: ' + fmtDate(ins.firstPostAt) + ' – ' + fmtDate(ins.lastPostAt) + (ins.repliesInSample ? ' · includes ' + ins.repliesInSample + (ins.repliesInSample === 1 ? ' reply' : ' replies') : '') }) : null);
+  } else {
+    insightsBlock = h('section', { class: 'card block wide insights' },
+      h('div', { class: 'panel-head' }, h('h3', { text: 'Pyth contribution insights' })),
+      h('p', { class: 'empty-note', text: 'Pyth post counts, reach and topic stats will appear here the next time this score is refreshed, after its 24-hour cache expires. The score above is unaffected.' }));
+  }
+
+  const rankedBy = ins && ins.rankedBy === 'interactions' ? 'interactions (likes + reposts + replies + quotes)' : 'views';
+  let pythPostsBlock = null;
+  if (ins) {
+    const tp = Array.isArray(ins.topPyth) ? ins.topPyth : [];
+    pythPostsBlock = h('section', { class: 'card block wide' },
+      h('div', { class: 'panel-head' }, h('h3', { text: 'Best Pyth posts by reach' }), h('small', { text: 'Top ' + (tp.length || '') + ' Pyth-related posts, ranked by ' + rankedBy })),
+      tp.length ? h('div', { class: 'posts posts-grid' }, tp.map(postCard)) : h('p', { class: 'empty-note', text: 'No Pyth-related posts were found in the analysed sample.' }));
+  }
+
+  let postsBlock;
+  if (ins && Array.isArray(ins.topReach) && ins.topReach.length) {
+    postsBlock = h('section', { class: 'card block wide' },
+      h('div', { class: 'panel-head' }, h('h3', { text: 'Top posts by reach' }), viewProfile),
+      h('p', { class: 'empty-note', style: 'margin:-.3rem 0 .2rem', text: 'The most-viewed posts in the analysed sample, ranked by ' + rankedBy + '.' }),
+      h('div', { class: 'posts posts-grid' }, ins.topReach.map(postCard)));
+  } else {
+    const top = Array.isArray(d.top) ? d.top : [];
+    postsBlock = h('section', { class: 'card block wide' },
+      h('div', { class: 'panel-head' }, h('h3', { text: 'Top recent posts' }), viewProfile),
+      h('p', { class: 'empty-note', style: 'margin:-.3rem 0 .2rem', text: 'Ranked by likes. Reach and direct post links appear after this score refreshes.' }),
+      top.length ? h('div', { class: 'posts' }, top.map(postCard)) : h('p', { class: 'empty-note', text: 'No recent original posts were found.' }));
+  }
+
+  result.replaceChildren(h('div', { class: 'result-grid' }, profile, side), insightsBlock, h('div', { class: 'blocks' }, tipsBlock, histBlock), ...(pythPostsBlock ? [pythPostsBlock] : []), postsBlock);
+
   showResult();
   if (pendingScroll) { pendingScroll = false; requestAnimationFrame(scrollToResult); }
 }
@@ -378,16 +453,26 @@ async function loadBoard() {
     const list = await (await fetch('/api/leaderboard')).json();
     board.replaceChildren();
     if (!Array.isArray(list) || !list.length) { board.append(h('div', { class: 'lb-empty', text: 'No accounts checked yet. Be the first: enter a username above.' })); return; }
-    board.append(h('div', { class: 'lb-row lb-head', role: 'row' }, h('span', { text: 'Rank' }), h('span', { text: 'Account' }), h('span', { class: 'lb-bar', text: 'Score' }), h('span', { style: 'text-align:right', text: 'Pulse' })));
+    const ranked = list.filter(u => u.contribution !== null && u.contribution !== undefined);
+    board.append(h('div', { class: 'lb-row lb-head', role: 'row' },
+      h('span', { text: 'Rank' }), h('span', { text: 'User' }),
+      h('span', { class: 'lb-num', text: 'Pyth posts' }), h('span', { class: 'lb-num', text: 'Pyth impressions' }),
+      h('span', { class: 'lb-num', text: 'Successful posts' }), h('span', { class: 'lb-num lb-contrib-h', text: 'Contribution' })));
+    let pendingHeader = false;
     list.forEach((u, i) => {
-      const fill = h('i');
-      const cls = i === 0 ? 'm1' : i === 1 ? 'm2' : i === 2 ? 'm3' : 'mn';
-      board.append(h('button', { class: 'lb-row', type: 'button', role: 'row', 'aria-label': 'View scorecard for @' + u.name, onclick: () => check(u.name) },
-        h('span', { class: 'rank' }, h('span', { class: 'medal ' + cls, text: String(i + 1) })),
-        h('span', { class: 'lb-user' }, h('span', { class: 'lb-av', 'aria-hidden': 'true', text: initials(u.name) }), h('span', { class: 'lb-name', text: '@' + u.name })),
-        h('span', { class: 'lb-bar' }, h('span', { class: 'track-bar' }, fill)),
-        h('span', { class: 'lb-score', text: String(u.total) })));
-      requestAnimationFrame(() => requestAnimationFrame(() => { fill.style.width = (u.total || 0) + '%'; }));
+      const has = u.contribution !== null && u.contribution !== undefined;
+      if (!has && !pendingHeader) {
+        pendingHeader = true;
+        board.append(h('div', { class: 'lb-pending', text: 'Waiting for refresh: these accounts were checked before Pyth contribution stats were added. They get ranked after their next refresh (each score refreshes at most once every 24 hours).' }));
+      }
+      const cls = !has ? 'mn' : i === 0 ? 'm1' : i === 1 ? 'm2' : i === 2 ? 'm3' : 'mn';
+      const cell = (v, label) => h('span', { class: 'lb-num' + (has ? '' : ' na') }, h('span', { class: 'lb-lbl', text: label }), has ? fmt(v) : '—');
+      board.append(h('button', { class: 'lb-row' + (has ? '' : ' is-pending'), type: 'button', role: 'row', 'aria-label': 'View scorecard for @' + u.name, onclick: () => check(u.name) },
+        h('span', { class: 'rank' }, h('span', { class: 'medal ' + cls, text: has ? String(i + 1) : '–' })),
+        h('span', { class: 'lb-user' }, h('span', { class: 'lb-av', 'aria-hidden': 'true', text: initials(u.name) }),
+          h('span', { class: 'lb-name' }, '@' + u.name, h('small', { class: 'lb-pulse', text: 'Pulse ' + u.total }))),
+        h('span', { class: 'lb-metrics' }, cell(u.pythPosts, 'Pyth posts'), cell(u.impressions, 'Pyth impressions'), cell(u.successful, 'Successful')),
+        h('span', { class: 'lb-score lb-contrib' + (has ? '' : ' na') }, has ? String(u.contribution) : '—')));
     });
   } catch { board.replaceChildren(h('div', { class: 'lb-empty', text: 'Could not load the leaderboard right now.' })); }
 }
