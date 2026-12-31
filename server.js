@@ -39,11 +39,86 @@ async function judge(texts) {
   } catch { return null; }
 }
 
-async function analyse(name) {
+const PARTIAL_CACHE_MS = Number(process.env.PARTIAL_CACHE_MS) || 15 * 60e3;
+const searches = new Map(); // handle -> unfinished search progress (memory only)
+const analysing = new Map();
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+const saveDb = () => fs.writeFileSync(DB, JSON.stringify(db));
+
+function isFull(e) {
+  const i = e && e.insights;
+  return !!(i && i.pythScope === 'all' && i.pythComplete !== false);
+}
+function isPartialEntry(e) {
+  const i = e && e.insights;
+  return !!(i && (i.pythScope === 'recent' || (i.pythScope === 'all' && i.pythComplete === false)));
+}
+function pythCount(e) {
+  return Number(e?.insights?.pythPosts ?? e?.insights?.contribution?.pythPosts ?? 0);
+}
+
+// Never replace a complete result, or a larger partial result, with a worse partial one.
+function storeResult(key, next, pending) {
+  const old = db[key];
+  let result;
+  if (old && !isFull(next) && (isFull(old) || pythCount(old) > pythCount(next))) {
+    result = { ...old, updating: !!pending, refreshAt: Date.now() };
+  } else {
+    result = { ...next, updating: !!pending };
+    delete result.refreshAt;
+  }
+  if (!pending) {
+    delete result.updating;
+    if (result === db[key]) result = { ...result };
+  }
+  db[key] = result;
+  saveDb();
+  return result;
+}
+
+function analyse(name) {
+  const key = name.toLowerCase();
+  if (analysing.has(key)) return analysing.get(key);
+  const run = analyseNow(name).finally(() => analysing.delete(key));
+  analysing.set(key, run);
+  return run;
+}
+
+async function analyseNow(name) {
   const key = name.toLowerCase(), old = db[key];
-  // Full 24h cache, except when the all-time Pyth search fell back to recent posts: retry after 1h.
-  if (old && Date.now() - old.at < (old.insights && old.insights.pythScope === 'recent' ? 3600e3 : DAY)) return old;
-  const base = await loadProfile(name);
+  // Complete results last 24h; partial results and interrupted refreshes last 15 minutes.
+  const short = old && ((isPartialEntry(old) && !old.insights.pythLimitReached) || old.updating);
+  const since = old && (old.refreshAt || old.at);
+  if (old && Date.now() - since < (short ? PARTIAL_CACHE_MS : DAY)) return old;
+
+  // Re-check: continue from the saved cursor and posts, without paying for the profile again.
+  const pending = searches.get(key);
+  if (pending && old) {
+    enqueueSearch(pending);
+    const kept = { ...old, updating: true, refreshAt: Date.now() };
+    db[key] = kept;
+    saveDb();
+    return kept;
+  }
+
+  let base;
+  try {
+    base = await loadProfile(name);
+  } catch (e) {
+    if (!old) throw e;
+    // Keep the earlier result if the refresh itself cannot load the profile.
+    if (WEIR_API_KEY && !/not found/i.test(e.message)) {
+      const st = createSearch(name, old, []);
+      searchPublish(st);
+      enqueueSearch(st);
+      return db[key];
+    }
+    const kept = { ...old, refreshAt: Date.now() };
+    delete kept.updating;
+    db[key] = kept;
+    saveDb();
+    return kept;
+  }
   const { user, timeline, score } = base;
   const posts = (timeline.tweets || []).filter(t => !t.retweeted_status);
   const n = posts.length || 1;
@@ -73,7 +148,7 @@ async function analyse(name) {
 
   const today = new Date().toISOString().slice(0, 10);
   const history = [...(old?.history || []).filter(h => h.date !== today), { date: today, total }].slice(-14);
-  db[key] = {
+  const entry = {
     at: Date.now(), name: user.username || name, displayName: user.name || user.display_name || (old && old.displayName) || null,
     // Profile picture from the same /info response (no extra Sorsa calls), used for the Pyth Warrior avatar
     profileImage: safeProfileImage(user.profile_image_url || user.profile_image_url_https || (old && old.profileImage) || ''), followers: user.followers_count || 0,
@@ -84,9 +159,15 @@ async function analyse(name) {
     // Extra community stats computed from the same timeline response (no extra Sorsa calls)
     insights: buildInsights(posts)
   };
-  await applyAllTimePyth(db[key], name, posts, user.tweets_count || 0);
-  fs.writeFileSync(DB, JSON.stringify(db));
-  return db[key];
+  if (!WEIR_API_KEY) {
+    entry.insights.pythScope = 'recent';
+    entry.insights.searchPages = 0;
+    if (entry.insights.contribution) entry.insights.contribution.scope = 'recent';
+    return storeResult(key, entry, false);
+  }
+  const st = createSearch(name, entry, posts);
+  await runSearchPages(st, false);
+  return publishSearch(st, !!st.error && !isTransient(st.error));
 }
 
 
@@ -116,12 +197,19 @@ async function weir(path, body) {
   if (!r.ok) {
     const err = new Error('Weir ' + r.status);
     err.status = r.status;
-    err.retryAfter = Number(r.headers.get('retry-after') || 0);
+    err.retryAfter = parseRetryAfter(r.headers.get('retry-after'));
     throw err;
   }
   const j = await r.json();
   j.__charged = charged;
   return j;
+}
+function parseRetryAfter(value) {
+  if (value === null || value === undefined || value === '') return 0;
+  const n = Number(value);
+  if (Number.isFinite(n)) return Math.max(0, n);
+  const date = Date.parse(value);
+  return Number.isFinite(date) ? Math.max(0, Math.ceil((date - Date.now()) / 1000)) : 0;
 }
 async function loadProfile(name) {
   let sorsaErr = null;
@@ -158,59 +246,173 @@ async function loadProfile(name) {
 // Safety cap: MAX_PYTH_POSTS posts; the UI/card show "+" only when this cap (or an early stop) is hit.
 const MAX_PYTH_POSTS = 3000;
 const MAX_WEIR_PAGES = 200;
-const WEIR_PAGE_DELAY_MS = 2500;
+const WEIR_PAGE_DELAY_MS = process.env.WEIR_PAGE_DELAY_MS !== undefined ? Number(process.env.WEIR_PAGE_DELAY_MS) : 2500;
 const WEIR_SEARCH_BUDGET_MS = 150000;
-async function fetchAllPythPosts(name, timelinePosts) {
-  if (!WEIR_API_KEY) return { ok: false, pages: 0, error: 'WEIR_API_KEY not set' };
-  const query = 'from:' + name + ' (pyth OR $PYTH OR @PythNetwork OR #pyth)';
-  const seen = new Map();
-  let cursor = null, pages = 0, complete = false, capped = false, charged = 0, failed = false;
-  const started = Date.now();
-  let retried = false;
-  try {
-    while (pages < MAX_WEIR_PAGES) {
-      const body = { query, limit: 100, sort: 'latest' };
-      if (cursor) body.cursor = cursor;
-      if (pages) await new Promise(r => setTimeout(r, WEIR_PAGE_DELAY_MS)); // pace pages: free-tier search gets 429 when busy
-      let res;
-      try { res = await weir('/v1/x/search', body); }
-      catch (e) {
-        // 429: wait at most one retry-after, and only if it is short (<= 30s); otherwise stop and keep a partial result.
-        const wait = e.retryAfter || 0;
-        if (e.status === 429 && !retried && wait > 0 && wait <= 30 && Date.now() - started < WEIR_SEARCH_BUDGET_MS) {
-          retried = true;
-          await new Promise(r => setTimeout(r, wait * 1000));
-          res = await weir('/v1/x/search', body);
-        } else throw e;
-      }
-      pages++;
-      charged += res.__charged || 0;
+const WEIR_RETRY_MS = Number(process.env.WEIR_RETRY_MS) || 60000;
+let searchCooldownUntil = 0, lastSearchAt = 0;
+let searchLock = Promise.resolve();
+
+// Serialize search page requests so foreground checks and background jobs don't overlap.
+function withSearchLock(fn) {
+  const run = searchLock.then(fn, fn);
+  searchLock = run.catch(() => {});
+  return run;
+}
+
+function createSearch(name, candidate, timeline) {
+  const key = name.toLowerCase();
+  const st = {
+    key, name: candidate.name || name,
+    query: 'from:' + (candidate.name || name) + ' (pyth OR $PYTH OR @PythNetwork OR #pyth)',
+    seen: new Map(), timeline, candidate: structuredClone(candidate),
+    tweetsCount: candidate.posts || 0,
+    cursor: null, pages: 0, complete: false, capped: false, done: false, error: null
+  };
+  // Keep the original search handle spelling/value.
+  if (candidate.name && candidate.name.toLowerCase() !== key) {
+    st.name = name;
+    st.query = 'from:' + name + ' (pyth OR $PYTH OR @PythNetwork OR #pyth)';
+  }
+  searches.set(key, st);
+  return st;
+}
+
+async function searchPage(st, background) {
+  return withSearchLock(async () => {
+    if (!background && Date.now() < searchCooldownUntil) {
+      return { ok: false, error: Object.assign(new Error('Weir search cooling down'), { status: 429 }) };
+    }
+    const gap = lastSearchAt ? lastSearchAt + WEIR_PAGE_DELAY_MS - Date.now() : 0;
+    if (gap > 0 && (st.pages > 0 || background)) await sleep(gap);
+    if (Date.now() < searchCooldownUntil && !background) {
+      return { ok: false, error: Object.assign(new Error('Weir search cooling down'), { status: 429 }) };
+    }
+    if (Date.now() < searchCooldownUntil) {
+      return { ok: false, error: Object.assign(new Error('Weir search cooling down'), { status: 429 }) };
+    }
+    const body = { query: st.query, limit: 100, sort: 'latest' };
+    if (st.cursor) body.cursor = st.cursor;
+    try {
+      const res = await weir('/v1/x/search', body);
       for (const p of res.data || []) {
         const t = weirToSorsaPost(p);
         const id = t.id_str;
         if (!id) continue;
         const author = t.user && t.user.username;
-        if (author && author.toLowerCase() !== name.toLowerCase()) continue;
+        if (author && author.toLowerCase() !== st.name.toLowerCase()) continue;
         if (t.retweeted_status || /^RT @/.test(t.full_text)) continue;
         if (!PYTH_RE.test(t.full_text)) continue;
-        if (!seen.has(id)) seen.set(id, t);
+        if (!seenHas(st, id)) st.seen.set(id, t);
       }
-      cursor = (res.meta && res.meta.nextCursor) || null;
-      if (!cursor) { complete = true; break; }
-      if (seen.size >= MAX_PYTH_POSTS) { capped = true; break; }
+      st.pages++;
+      st.cursor = (res.meta && res.meta.nextCursor) || null;
+      st.error = null;
+      if (!st.cursor) st.complete = true;
+      else if (st.seen.size >= MAX_PYTH_POSTS || st.pages >= MAX_WEIR_PAGES) st.capped = true;
+      st.done = st.complete || st.capped;
+      return { ok: true };
+    } catch (e) {
+      if (e.status === 429 && e.retryAfter > 0) {
+        searchCooldownUntil = Math.max(searchCooldownUntil, Date.now() + e.retryAfter * 1000);
+      } else if (e.status === 429) {
+        const prev = st.failures || 0;
+        searchCooldownUntil = Math.max(searchCooldownUntil, Date.now() + Math.min(WEIR_RETRY_MS * Math.pow(2, Math.min(prev, 4)), Math.max(WEIR_RETRY_MS, 15 * 60e3)));
+      }
+      st.error = e;
+      return { ok: false, error: e };
+    } finally {
+      lastSearchAt = Date.now();
     }
-    if (!complete && !capped) capped = true; // page safety limit reached
-  } catch (e) {
-    // Search failed (e.g. 429 busy, out of credits): keep whatever was found plus the recent timeline's Pyth posts,
-    // marked partial (" + ") so the check still succeeds and the result is cached.
-    failed = true;
-  }
-  for (const t of timelinePosts) {
-    const id = String(t.id_str || t.id || '');
-    if (id && !t.retweeted_status && PYTH_RE.test(t.full_text || '') && !seen.has(id)) seen.set(id, t);
-  }
-  return { ok: true, pages, complete: complete && !failed, capped: capped || failed, charged, posts: [...seen.values()] };
+  });
 }
+function seenHas(st, id) { return st.seen.has(id); }
+
+function isTransient(e) {
+  const status = e.status || 0;
+  return status === 429 || status === 408 || status >= 500 || status === 0;
+}
+async function runSearchPages(st, background) {
+  const started = Date.now();
+  while (!st.done) {
+    if (!background && st.pages > 0 && Date.now() - started >= WEIR_SEARCH_BUDGET_MS) break;
+    if (background) {
+      while (Date.now() < searchCooldownUntil) await sleep(Math.min(searchCooldownUntil - Date.now(), 2147483647));
+    }
+    const r = await searchPage(st, background);
+    if (r.ok) {
+      st.failures = 0;
+      if (background) publishSearch(st);
+      continue;
+    }
+    if (!background) break;
+    const e = r.error || {};
+    const status = e.status || 0;
+    const transient = isTransient(e);
+    st.firstFailureAt = st.firstFailureAt || Date.now();
+    if (!transient || Date.now() - st.firstFailureAt > DAY) {
+      console.error('Background Pyth search stopped for @' + st.name + ': ' + (e.message || 'unknown error'));
+      return false;
+    }
+    if (status !== 429 || Date.now() >= searchCooldownUntil) {
+      st.failures = (st.failures || 0) + 1;
+      await sleep(Math.min(WEIR_RETRY_MS * Math.pow(2, Math.min(st.failures - 1, 4)), Math.max(WEIR_RETRY_MS, 15 * 60e3)));
+    } else {
+      st.failures = (st.failures || 0) + 1;
+    }
+  }
+  return true;
+}
+
+// One background handle at a time, in the order checks arrived.
+const bgQueue = [];
+let bgWorker = null;
+function enqueueSearch(st) {
+  if (!st || st.done || !WEIR_API_KEY) return;
+  if (!bgQueue.includes(st.key)) bgQueue.push(st.key);
+  if (!bgWorker) {
+    bgWorker = Promise.resolve().then(async () => {
+      while (bgQueue.length) {
+        const key = bgQueue[0], job = searches.get(key);
+        try {
+          if (job && !job.done) {
+            const ok = await runSearchPages(job, true);
+            if (!ok) publishSearch(job, true);
+            else if (job.done && searches.get(key) === job) publishSearch(job);
+          }
+        } catch (e) {
+          console.error('Background Pyth search error: ' + e.message);
+          if (job) { try { publishSearch(job, true); } catch {} }
+        } finally {
+          bgQueue.shift();
+        }
+      }
+    }).catch(e => console.error(e.message)).finally(() => {
+      bgWorker = null;
+      if (bgQueue.length) enqueueSearch(searches.get(bgQueue[0]));
+    });
+  }
+}
+
+function searchPosts(st) {
+  const all = new Map(st.seen);
+  for (const t of st.timeline) {
+    const id = String(t.id_str || t.id || '');
+    if (id && !t.retweeted_status && PYTH_RE.test(t.full_text || '') && !all.has(id)) all.set(id, t);
+  }
+  return [...all.values()];
+}
+
+function publishSearch(st, stopped = false) {
+  const entry = structuredClone(st.candidate);
+  applyAllTimePyth(entry, st.timeline, st.tweetsCount, st);
+  if (st.done) entry.at = Date.now();
+  const pending = !st.done && !stopped;
+  const result = storeResult(st.key, entry, pending);
+  if (st.done && searches.get(st.key) === st) searches.delete(st.key);
+  if (pending) enqueueSearch(st);
+  return result;
+}
+const searchPublish = (st) => publishSearch(st);
 
 // Static files from /public (index.html, styles, scripts, icons)
 const PUBLIC = path.join(__dirname, 'public');
@@ -330,15 +532,9 @@ function contribution(posts, pythPosts) {
 
 // Replace the recent-sample Pyth stats with all-time ones from search. On failure keep the recent
 // stats and mark scope 'recent' so the UI labels them as recent.
-async function applyAllTimePyth(entry, name, timelinePosts, tweetsCount) {
+function applyAllTimePyth(entry, timelinePosts, tweetsCount, st) {
   const ins = entry.insights;
-  const r = await fetchAllPythPosts(name, timelinePosts);
-  if (!r.ok) {
-    ins.pythScope = 'recent';
-    ins.searchPages = r.pages;
-    if (ins.contribution) ins.contribution.scope = 'recent';
-    return;
-  }
+  const r = { complete: st.complete, pages: st.pages, posts: searchPosts(st) };
   const all = r.posts;
   const views = timelinePosts.map(reachOf).filter(v => v !== null);
   const med = median(views);
@@ -352,6 +548,8 @@ async function applyAllTimePyth(entry, name, timelinePosts, tweetsCount) {
   const score = clamp((share * CONTRIB_WEIGHTS.share + impressionsScore * CONTRIB_WEIGHTS.impressions + successfulScore * CONTRIB_WEIGHTS.successful) / 100);
   ins.pythScope = 'all';
   ins.pythComplete = r.complete;
+  if (st.capped) ins.pythLimitReached = true;
+  else delete ins.pythLimitReached;
   ins.searchPages = r.pages;
   ins.pythPosts = all.length;
   ins.pythShare = share;

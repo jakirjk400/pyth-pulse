@@ -636,7 +636,10 @@ function renderResult(d) {
       : (ins.pythShare || 0) + '% of ' + fmt(ins.sampleSize) + ' recent posts';
     const boxes = [
       c.score !== undefined ? h('div', { class: 'ins-box is-hero' }, h('b', { text: String(c.score) }), h('span', { text: 'Pyth Contribution' }), h('small', { text: 'Leaderboard ranking score' })) : null,
-      h('div', { class: 'ins-box' }, h('b', { text: fmt(ins.pythPosts) }), h('span', { text: allTime ? 'All-time Pyth Posts' : 'Recent Pyth Posts' }), h('small', { text: shareNote })),
+      h('div', { class: 'ins-box' }, h('b', { text: fmt(ins.pythPosts) + (capped ? '+' : '') }), h('span', { text: allTime ? 'All-time Pyth Posts' : 'Recent Pyth Posts' }), h('small', { text: shareNote }),
+        (capped || !allTime) && !ins.pythLimitReached
+          ? h('small', { class: 'count-pending', role: 'status', text: 'Still counting older posts — check back in a few minutes' })
+          : d.updating ? h('small', { class: 'count-pending', role: 'status', text: 'Updating — showing the previous result for now' }) : null),
       h('div', { class: 'ins-box' }, h('b', { text: (c.impressions ?? ins.pythViews) !== null && (c.impressions ?? ins.pythViews) !== undefined ? fmt(c.impressions ?? ins.pythViews) : '—' }), h('span', { text: allTime ? 'All-time Pyth Impressions' : 'Recent Pyth Impressions' }), h('small', { text: allTime ? 'Total views on all Pyth posts' : 'Total views on recent Pyth posts' })),
       h('div', { class: 'ins-box' }, h('b', { text: c.successful !== undefined ? fmt(c.successful) : '—' }), h('span', { text: 'Successful Posts' }), h('small', { text: allTime ? 'Breakout posts among all Pyth posts' : 'Breakout Pyth tweets (recent)' })),
       h('div', { class: 'ins-box' }, h('b', { text: ins.avgViews !== null && ins.avgViews !== undefined ? fmt(ins.avgViews) : '—' }), h('span', { text: 'Avg Views / Post' }), h('small', { text: 'Across sampled posts' }))

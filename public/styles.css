@@ -752,3 +752,5 @@ button { font: inherit; color: inherit; }
   .pr-arrow { grid-area: arrow; }
   .bs-emblem { width: 92px; height: 92px; }
 }
+
+.ins-box small.count-pending { margin-top: 8px; color: var(--pyth-soft); font-weight: 600; line-height: 1.4; }
