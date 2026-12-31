@@ -683,3 +683,72 @@ button { font: inherit; color: inherit; }
   .reveal { opacity: 1; transform: none; transition: none; }
   * { scroll-behavior: auto !important; }
 }
+
+/* ---- v4: emblem badges ---- */
+.emblem {
+  position: relative; display: inline-grid; place-items: center;
+  width: var(--sz, 64px); height: var(--sz, 64px); flex-shrink: 0;
+}
+.emblem img { width: 100%; height: 100%; display: block; transition: filter .25s, opacity .25s, transform .25s; }
+.emblem.is-earned img { filter: drop-shadow(0 6px 14px rgba(113, 66, 207, 0.45)) drop-shadow(0 0 10px rgba(46, 232, 165, 0.12)); }
+.emblem.is-locked img { filter: grayscale(1) brightness(.62) contrast(.92); opacity: .72; }
+.emblem-lock {
+  position: absolute; right: -3px; bottom: -2px;
+  width: calc(var(--sz, 64px) * .36); height: calc(var(--sz, 64px) * .36);
+  min-width: 18px; min-height: 18px;
+  border-radius: 999px; display: grid; place-items: center;
+  background: #241f33; border: 1.5px solid #6f6886; color: #d6d0e4;
+  box-shadow: 0 3px 8px rgba(0, 0, 0, .45);
+}
+.emblem-lock svg { width: 56%; height: 56%; }
+
+.res-badges { display: grid; gap: 10px; }
+.res-badge { display: flex; align-items: center; gap: 14px; padding: 10px 14px 10px 12px; border-radius: 14px; }
+.res-badge.locked { opacity: 1; background: rgba(255, 255, 255, 0.02); border-color: var(--border); }
+.rb-text { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
+.rb-title { display: flex !important; align-items: center; gap: 8px; flex-wrap: wrap; }
+.res-badge .rb-title b { font-size: 14.5px; }
+.rb-state {
+  font-family: var(--ff-mono); font-size: 9.5px !important; font-weight: 700; letter-spacing: .12em; text-transform: uppercase;
+  padding: 2px 8px; border-radius: 999px;
+}
+.rb-state.earned { color: #06281c !important; background: var(--mint); }
+.rb-state.locked { color: var(--text-60) !important; background: rgba(255, 255, 255, 0.07); border: 1px solid var(--border); }
+.res-badge .rb-desc { font-size: 12px; color: var(--text-60); }
+.res-badge.locked .rb-title b { color: var(--text-60); }
+
+.bs-emblem { width: 112px; height: 112px; display: grid; place-items: center; }
+.bs-emblem img { width: 100%; height: 100%; filter: drop-shadow(0 10px 22px rgba(113, 66, 207, 0.45)); transition: transform .25s var(--ease); }
+.bs-card:hover .bs-emblem img { transform: translateY(-4px) scale(1.04); }
+
+/* ---- v4: compact post lists ---- */
+.post-list { display: grid; gap: 8px; }
+.post-row {
+  display: grid; grid-template-columns: 34px minmax(0, 1fr) auto 22px; align-items: center; gap: 12px;
+  padding: 10px 14px 10px 10px; border-radius: 12px;
+  background: rgba(255, 255, 255, 0.025); border: 1px solid var(--border);
+  transition: border-color .18s, background .18s, transform .18s;
+}
+.post-row:hover { border-color: var(--pyth-bright); background: rgba(147, 102, 249, 0.12); transform: translateX(2px); }
+.post-row:focus-visible { outline: 2px solid var(--mint); outline-offset: 2px; }
+.pr-rank {
+  width: 34px; height: 34px; border-radius: 10px; display: grid; place-items: center;
+  font-family: var(--ff-mono); font-weight: 700; font-size: 13px; color: var(--pyth-pale);
+  background: rgba(147, 102, 249, 0.18); border: 1px solid rgba(196, 176, 255, 0.25);
+}
+.post-row:first-child .pr-rank { color: #06281c; background: var(--mint); border-color: var(--mint); }
+.pr-main { display: flex; align-items: baseline; gap: 10px; min-width: 0; }
+.pr-label { font-weight: 700; font-size: 13.5px; white-space: nowrap; color: var(--text); }
+.pr-snippet { font-size: 13px; color: var(--text-60); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+.pr-stats { display: flex; gap: 12px; font-family: var(--ff-mono); font-size: 11.5px; color: var(--text-60); white-space: nowrap; }
+.pr-arrow { display: grid; place-items: center; color: var(--mint); }
+.compact-posts .panel-head { margin-bottom: 12px; }
+
+@media (max-width: 640px) {
+  .post-row { grid-template-columns: 30px minmax(0, 1fr) 20px; grid-template-areas: "rank main arrow" "rank stats arrow"; row-gap: 3px; padding: 9px 10px 9px 8px; }
+  .pr-rank { grid-area: rank; width: 30px; height: 30px; }
+  .pr-main { grid-area: main; }
+  .pr-stats { grid-area: stats; }
+  .pr-arrow { grid-area: arrow; }
+  .bs-emblem { width: 92px; height: 92px; }
+}

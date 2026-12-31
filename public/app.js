@@ -28,17 +28,24 @@ const ICONS = {
 };
 
 const CATS = {
-  'Content quality': { w: 35, desc: 'AI rating of recent posts for originality, accuracy and usefulness.' },
+  'Content quality': { w: 35, label: 'Pyth Content Quality', desc: "AI rating of the account's recent Pyth posts for originality, accuracy and usefulness. If the account has no Pyth posts, all recent original posts are rated instead." },
   'Engagement': { w: 25, desc: 'Likes, replies and reposts relative to views on recent posts.' },
   'Sorsa strength': { w: 20, desc: "The account's Sorsa score, scaled to 0–100." },
   'Pyth loyalty': { w: 20, desc: 'Share of recent original posts that mention Pyth.' }
 };
 
 const BADGES = {
-  'Educator': { desc: 'Content quality 75+', icon: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M22 10L12 5 2 10l10 5 10-5z"/><path d="M6 12v5c0 1.7 2.7 3 6 3s6-1.3 6-3v-5"/></svg>' },
-  'Pyth Loyalist': { desc: '40%+ of recent posts mention Pyth', icon: ICONS.heart },
-  'Conversation Starter': { desc: 'Engagement 70+', icon: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 11.5a8.4 8.4 0 0 1-9 8.4 8.6 8.6 0 0 1-3.8-.9L3 21l1.9-5.1A8.4 8.4 0 1 1 21 11.5z"/></svg>' }
+  'Educator': { desc: 'Pyth Content Quality 75+', logo: '/badges/educator.svg' },
+  'Pyth Loyalist': { desc: '40%+ of recent posts mention Pyth', logo: '/badges/pyth-loyalist.svg' },
+  'Conversation Starter': { desc: 'Engagement 70+', logo: '/badges/conversation-starter.svg' }
 };
+const LOCK_SVG = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="11" width="14" height="10" rx="2.2"/><path d="M8 11V7.5a4 4 0 0 1 8 0V11"/></svg>';
+function badgeEmblem(name, earned, size) {
+  const b = BADGES[name];
+  return h('span', { class: 'emblem' + (earned ? ' is-earned' : ' is-locked'), style: '--sz:' + (size || 64) + 'px', title: earned ? name + ' · Earned' : name + ' · Locked' },
+    h('img', { src: b ? b.logo : '/badges/educator.svg', alt: name + ' badge', width: '128', height: '128' }),
+    earned ? null : h('span', { class: 'emblem-lock', 'aria-hidden': 'true' }, svg(LOCK_SVG)));
+}
 
 const fmt = n => Number(n || 0).toLocaleString('en-US');
 const initials = name => (name || '?').replace(/[^a-z0-9]/gi, '').slice(0, 2).toUpperCase() || '?';
@@ -191,10 +198,13 @@ async function generateScoreCardBlob(d) {
   c.width = W; c.height = H;
   const ctx = c.getContext('2d');
 
-  const [logoImg, pfpImg] = await Promise.all([
+  const [logoImg, pfpImg, ...loaded] = await Promise.all([
     loadImg('/pyth-logo.png'),
-    d.profileImage ? loadImg('/api/pfp?u=' + encodeURIComponent(d.name)) : Promise.resolve(null)
+    d.profileImage ? loadImg('/api/pfp?u=' + encodeURIComponent(d.name)) : Promise.resolve(null),
+    ...Object.values(BADGES).map(b => loadImg(b.logo))
   ]);
+  const badgeImgs = {};
+  Object.keys(BADGES).forEach((n, i) => { badgeImgs[n] = loaded[i]; });
 
   // 1. Deep Cosmic Pyth Night Base
   const bgGrad = ctx.createLinearGradient(0, 0, W, H);
@@ -353,10 +363,12 @@ async function generateScoreCardBlob(d) {
     const val = d.parts && d.parts[label] !== null && d.parts[label] !== undefined ? Number(d.parts[label]) : 0;
     ctx.fillStyle = '#f7f5ff';
     ctx.font = '700 20px "Plus Jakarta Sans", sans-serif';
-    ctx.fillText(label, bx, by);
+    const shown = meta.label || label;
+    ctx.fillText(shown, bx, by);
+    const lw = ctx.measureText(shown).width;
     ctx.fillStyle = 'rgba(247,245,255,0.48)';
     ctx.font = '500 15px "JetBrains Mono", monospace';
-    ctx.fillText(meta.w + '%', bx + 210, by);
+    ctx.fillText(meta.w + '%', bx + Math.max(210, lw + 16), by);
     ctx.textAlign = 'right';
     ctx.fillStyle = '#2ee8a5';
     ctx.font = '700 22px "JetBrains Mono", monospace';
@@ -390,8 +402,8 @@ async function generateScoreCardBlob(d) {
   ];
   const sw = (W - 156 - 42) / 4;
   stats.forEach(([val, lbl], i) => {
-    const sx = 78 + i * (sw + 14), sy = 752;
-    roundRect(ctx, sx, sy, sw, 146, 20);
+    const sx = 78 + i * (sw + 14), sy = 744;
+    roundRect(ctx, sx, sy, sw, 104, 18);
     ctx.fillStyle = 'rgba(19, 13, 36, 0.9)';
     ctx.fill();
     ctx.strokeStyle = i === 0 ? 'rgba(46, 232, 165, 0.35)' : 'rgba(196, 176, 255, 0.16)';
@@ -399,12 +411,51 @@ async function generateScoreCardBlob(d) {
     ctx.stroke();
 
     ctx.fillStyle = '#ffffff';
-    ctx.font = '800 36px "Plus Jakarta Sans", sans-serif';
-    ctx.fillText(val, sx + 20, sy + 72);
+    ctx.font = '800 34px "Plus Jakarta Sans", sans-serif';
+    ctx.fillText(val, sx + 20, sy + 52);
     ctx.fillStyle = '#c4b0ff';
     ctx.font = '600 13px "JetBrains Mono", monospace';
-    ctx.fillText(lbl, sx + 20, sy + 108);
+    ctx.fillText(lbl, sx + 20, sy + 82);
   });
+
+  // 5b. Earned badges row
+  {
+    const earnedSet = new Set(d.badges || []);
+    const earnedNames = Object.keys(BADGES).filter(n => earnedSet.has(n));
+    for (const n of earnedSet) if (!BADGES[n]) earnedNames.push(n);
+    const ry = 864, rh = 70;
+    roundRect(ctx, 78, ry, W - 156, rh, 18);
+    ctx.fillStyle = 'rgba(19, 13, 36, 0.72)';
+    ctx.fill();
+    ctx.strokeStyle = 'rgba(196, 176, 255, 0.14)';
+    ctx.lineWidth = 1.5;
+    ctx.stroke();
+    ctx.fillStyle = '#c4b0ff';
+    ctx.font = '700 14px "JetBrains Mono", monospace';
+    ctx.textBaseline = 'middle';
+    ctx.fillText('BADGES', 102, ry + rh / 2 + 1);
+    const labelW = ctx.measureText('BADGES').width;
+    ctx.beginPath(); ctx.moveTo(102 + labelW + 22, ry + 16); ctx.lineTo(102 + labelW + 22, ry + rh - 16);
+    ctx.strokeStyle = 'rgba(196, 176, 255, 0.18)'; ctx.stroke();
+    let bx2 = 102 + labelW + 46;
+    if (!earnedNames.length) {
+      ctx.fillStyle = 'rgba(247, 245, 255, 0.5)';
+      ctx.font = '500 18px "Plus Jakarta Sans", sans-serif';
+      ctx.fillText('No badges yet', bx2, ry + rh / 2 + 1);
+    } else {
+      for (const n of earnedNames) {
+        const img = badgeImgs[n];
+        const size = 54;
+        if (img) ctx.drawImage(img, bx2, ry + (rh - size) / 2, size, size);
+        bx2 += size + 12;
+        ctx.fillStyle = '#f7f5ff';
+        ctx.font = '700 19px "Plus Jakarta Sans", sans-serif';
+        ctx.fillText(n, bx2, ry + rh / 2 + 1);
+        bx2 += ctx.measureText(n).width + 34;
+      }
+    }
+    ctx.textBaseline = 'alphabetic';
+  }
 
   // 6. Footer Bar
   ctx.strokeStyle = 'rgba(196, 176, 255, 0.14)';
@@ -532,11 +583,11 @@ function renderResult(d) {
     const fill = h('div', { class: 'bar-fill' });
     bars.append(h('div', { class: 'bar-row' },
       h('div', { class: 'bar-top' },
-        h('span', {}, h('strong', { text: k }), h('span', { class: 'bw', text: meta.w + '% weight' })),
+        h('span', {}, h('strong', { text: meta.label || k }), h('span', { class: 'bw', text: meta.w + '% weight' })),
         h('span', { class: 'bv', text: val === null ? '—' : String(val) })
       ),
       h('div', { class: 'bar-track' }, fill),
-      h('div', { class: 'bar-desc', text: meta.desc })
+      h('div', { class: 'bar-desc', text: (k === 'Content quality' && d.qualityBasis === 'all') ? meta.desc + ' This account had no Pyth posts, so all recent posts were rated.' : meta.desc })
     ));
     if (val !== null) {
       if (reduceMotion) fill.style.width = val + '%';
@@ -554,15 +605,17 @@ function renderResult(d) {
   for (const [bName, b] of Object.entries(BADGES)) {
     const has = earned.has(bName);
     badgeBox.append(h('div', { class: 'res-badge' + (has ? '' : ' locked') },
-      h('span', { class: 'bi' }, svg(b.icon)),
-      h('span', {}, h('b', { text: bName }), h('span', { text: has ? b.desc : 'Locked · ' + b.desc }))
+      badgeEmblem(bName, has, 62),
+      h('span', { class: 'rb-text' },
+        h('span', { class: 'rb-title' }, h('b', { text: bName }), h('span', { class: 'rb-state ' + (has ? 'earned' : 'locked'), text: has ? 'Earned' : 'Locked' })),
+        h('span', { class: 'rb-desc', text: b.desc }))
     ));
   }
   const tipsEl = (d.tips && d.tips.length)
     ? h('ul', { class: 'tips-list' }, d.tips.map(t => h('li', { text: t })))
     : null;
   const badgesPanel = h('section', { class: 'panel' },
-    h('div', { class: 'panel-head' }, h('h3', { text: 'Badges & Growth Tips' }), h('small', { text: earned.size + ' earned' })),
+    h('div', { class: 'panel-head' }, h('h3', { text: 'Badges & Growth Tips' }), h('small', { text: earned.size + ' of ' + Object.keys(BADGES).length + ' earned' })),
     badgeBox,
     tipsEl
   );
@@ -597,43 +650,50 @@ function renderResult(d) {
     );
   }
 
-  // ---- Post Card Helper ----
-  const postCard = p => {
+  // ---- Compact post rows (whole row links to the post on X) ----
+  const snippet = t => {
+    let s = cleanPost(t).replace(/https?:\/\/\S+/g, '').replace(/\s+/g, ' ').trim();
+    if (!s) return 'Media post';
+    if (s.length > 64) s = s.slice(0, 64).replace(/\s+\S*$/, '') + '…';
+    return s;
+  };
+  const postRow = (p, i, prefix) => {
     const url = p.id ? 'https://x.com/' + encodeURIComponent(name) + '/status/' + encodeURIComponent(p.id) : 'https://x.com/' + encodeURIComponent(name);
-    const stats = [];
-    if (p.views !== null && p.views !== undefined) stats.push(fmt(p.views) + ' views');
-    stats.push(fmt(p.likes) + ' likes');
-    if (p.reposts) stats.push(fmt(p.reposts) + ' reposts');
-    if (p.replies) stats.push(fmt(p.replies) + ' replies');
-    return h('article', { class: 'post-card' },
-      h('p', { class: 'post-text', text: cleanPost(p.text) || '(media post)' }),
-      h('div', { class: 'post-foot' },
-        h('div', { class: 'post-stats' }, stats.map(s => h('span', { text: s }))),
-        h('a', { class: 'post-link', href: url, target: '_blank', rel: 'noopener' }, 'Open on X ', svg(ICONS.ext))
-      )
+    const stat = (p.views !== null && p.views !== undefined) ? fmt(p.views) + ' views' : fmt(p.likes) + ' likes';
+    const extra = (p.views !== null && p.views !== undefined) ? fmt(p.likes) + ' likes' : null;
+    return h('a', { class: 'post-row', href: url, target: '_blank', rel: 'noopener', 'aria-label': 'Open ' + prefix + ' #' + (i + 1) + ' by @' + name + ' on X' },
+      h('span', { class: 'pr-rank', text: String(i + 1) }),
+      h('span', { class: 'pr-main' },
+        h('span', { class: 'pr-label', text: prefix + ' #' + (i + 1) }),
+        h('span', { class: 'pr-snippet', text: snippet(p.text) })
+      ),
+      h('span', { class: 'pr-stats' }, h('span', { text: stat }), extra ? h('span', { class: 'pr-likes', text: extra }) : null),
+      h('span', { class: 'pr-arrow', 'aria-hidden': 'true' }, svg(ICONS.ext))
     );
   };
 
   let pythPostsPanel = null;
   if (ins) {
-    const tp = Array.isArray(ins.topPyth) ? ins.topPyth : [];
-    pythPostsPanel = h('section', { class: 'panel wide' },
+    const tp = (Array.isArray(ins.topPyth) ? ins.topPyth : []).slice(0, 5);
+    pythPostsPanel = h('section', { class: 'panel wide compact-posts' },
       h('div', { class: 'panel-head' },
-        h('h3', { text: 'Best Pyth Posts by Reach' }),
-        h('small', { text: tp.length ? 'Top ' + tp.length + ' Pyth posts linked to X' : 'No Pyth posts in sample' })
+        h('h3', { text: 'Best Pyth Posts' }),
+        h('small', { text: tp.length ? 'Top ' + tp.length + ' by reach · tap a row to open it on X' : 'No Pyth posts in sample' })
       ),
-      tp.length ? h('div', { class: 'posts-grid' }, tp.map(postCard)) : h('p', { class: 'empty-note', text: 'No Pyth-related posts were found in the analysed sample.' })
+      tp.length ? h('div', { class: 'post-list' }, tp.map((p, i) => postRow(p, i, 'Post'))) : h('p', { class: 'empty-note', text: 'No Pyth-related posts were found in the analysed sample.' })
     );
   }
 
-  const topList = (ins && Array.isArray(ins.topReach) && ins.topReach.length) ? ins.topReach : (d.top || []);
-  const topPostsPanel = h('section', { class: 'panel wide' },
+  const topAll = ((ins && Array.isArray(ins.topReach) && ins.topReach.length) ? ins.topReach : (d.top || []));
+  const pythIds = new Set(((ins && ins.topPyth) || []).map(p => p.id).filter(Boolean));
+  const topList = topAll.filter(p => !(p.id && pythIds.has(p.id))).slice(0, 3);
+  const topPostsPanel = topList.length ? h('section', { class: 'panel wide compact-posts' },
     h('div', { class: 'panel-head' },
-      h('h3', { text: 'Top Posts by Reach' }),
+      h('h3', { text: 'Other Top Posts' }),
       h('a', { class: 'post-link', href: 'https://x.com/' + encodeURIComponent(name), target: '_blank', rel: 'noopener' }, 'View @' + name + ' on X ', svg(ICONS.ext))
     ),
-    topList.length ? h('div', { class: 'posts-grid' }, topList.map(postCard)) : h('p', { class: 'empty-note', text: 'No recent original posts found.' })
-  );
+    h('div', { class: 'post-list' }, topList.map((p, i) => postRow(p, i, 'Post')))
+  ) : null;
 
   const histPanel = h('section', { class: 'panel wide' },
     h('div', { class: 'panel-head' }, h('h3', { text: 'Score History' }), h('small', { text: 'Up to 14 recorded days' })),
@@ -663,6 +723,7 @@ async function check(raw, { push = true, scroll = true } = {}) {
   statusEl.textContent = 'Analyzing @' + name + '…';
   goBtn.disabled = true;
   if (push) history.pushState(null, '', '/?u=' + encodeURIComponent(name));
+  shownU = name.toLowerCase();
   document.title = '@' + name + ' — Pyth Pulse';
 
   try {
@@ -735,13 +796,52 @@ async function loadBoard() {
 }
 $('#lbRefresh')?.addEventListener('click', () => { loadBoard(); toast('Leaderboard refreshed'); });
 
+
+// ---- In-page navigation (nav links, mobile menu, footer, CTA) ----
+// Handled explicitly so hash changes never re-trigger the ?u= result flow.
+function headerOffset() {
+  const tb = $('#nav');
+  return (tb ? tb.getBoundingClientRect().height : 72) + 12;
+}
+function scrollToSection(id, smooth = true) {
+  const el = document.getElementById(id);
+  if (!el || el.hidden) return false;
+  const top = Math.max(0, el.getBoundingClientRect().top + window.scrollY - (id === 'main' || id === 'check' ? (id === 'check' ? 0 : headerOffset()) : headerOffset()));
+  window.scrollTo({ top, behavior: smooth && !reduceMotion ? 'smooth' : 'auto' });
+  return true;
+}
+document.addEventListener('click', e => {
+  const a = e.target.closest && e.target.closest('a[href^="#"]');
+  if (!a || e.defaultPrevented || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey) return;
+  const id = decodeURIComponent(a.getAttribute('href').slice(1));
+  if (!id || !document.getElementById(id)) return;
+  e.preventDefault();
+  if (drawer && !drawer.hidden) { drawer.hidden = true; menuBtn.setAttribute('aria-expanded', 'false'); }
+  const url = location.pathname + location.search + '#' + id;
+  if (location.hash !== '#' + id) history.pushState(history.state, '', url);
+  // let the mobile drawer finish collapsing before measuring
+  requestAnimationFrame(() => requestAnimationFrame(() => {
+    scrollToSection(id);
+    if (id === 'check') { const inp = $('#u'); if (inp && matchMedia('(pointer: fine)').matches) inp.focus({ preventScroll: true }); }
+  }));
+});
+
 // ---- Deep Link ----
+// Chrome fires popstate for same-document hash navigations too; only react when the ?u= value changes.
+let shownU = (new URLSearchParams(location.search).get('u') || '').replace(/^@/, '').toLowerCase();
 addEventListener('popstate', () => {
-  const u = new URLSearchParams(location.search).get('u');
+  const u = (new URLSearchParams(location.search).get('u') || '').replace(/^@/, '');
+  if (location.hash && document.getElementById(location.hash.slice(1)) && u.toLowerCase() === shownU) {
+    scrollToSection(location.hash.slice(1));
+    return;
+  }
+  if (u.toLowerCase() === shownU) return;
+  shownU = u.toLowerCase();
   if (u) check(u, { push: false });
   else { resultSec.hidden = true; document.title = 'Pyth Pulse — Community X Scorecard for Pyth Network'; }
 });
 loadBoard();
 const initial = new URLSearchParams(location.search).get('u');
-if (initial) check(initial, { push: false, scroll: true });
+if (initial) check(initial, { push: false, scroll: !location.hash }).then(() => { if (location.hash) scrollToSection(location.hash.slice(1), false); });
+else if (location.hash) setTimeout(() => scrollToSection(location.hash.slice(1), false), 50);
 })();

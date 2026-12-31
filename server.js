@@ -48,7 +48,10 @@ async function analyse(name) {
   const likes = posts.reduce((a, t) => a + (t.likes_count || 0), 0) / n;
   const rate = posts.reduce((a, t) => a + ((t.likes_count || 0) + (t.reply_count || 0) + (t.retweet_count || 0)) / Math.max(t.view_count || 0, 1), 0) / n;
   const pyth = posts.filter(t => /\bpyth/i.test(t.full_text || '')).length / n;
-  const ai = posts.length ? await judge(posts.map(t => t.full_text || '')) : null;
+  // Pyth Content Quality: rate the account's Pyth-related posts; fall back to all recent posts if there are none.
+  const pythOnly = posts.filter(t => /\bpyth/i.test(t.full_text || ''));
+  const qualityBasis = pythOnly.length ? 'pyth' : 'all';
+  const ai = posts.length ? await judge((pythOnly.length ? pythOnly : posts).map(t => t.full_text || '')) : null;
   const sorsaScore = typeof score?.score === 'number' ? score.score : null;
 
   // Scoring formula: change the weights to suit your community
@@ -72,7 +75,7 @@ async function analyse(name) {
     at: Date.now(), name: user.username || name, displayName: user.name || user.display_name || (old && old.displayName) || null,
     // Profile picture from the same /info response (no extra Sorsa calls), used for the Pyth Warrior avatar
     profileImage: safeProfileImage(user.profile_image_url || user.profile_image_url_https || (old && old.profileImage) || ''), followers: user.followers_count || 0,
-    posts: user.tweets_count || 0, likes: Math.round(likes), sorsaScore, parts, total, badges, history,
+    posts: user.tweets_count || 0, likes: Math.round(likes), sorsaScore, parts, total, badges, history, qualityBasis,
     tips: ai && Array.isArray(ai.tips) ? ai.tips.slice(0, 3) : [],
     top: [...posts].sort((a, b) => (b.likes_count || 0) - (a.likes_count || 0)).slice(0, 3)
       .map(t => ({ text: t.full_text, likes: t.likes_count || 0, ...postInfo(t) })),

@@ -1,0 +1,40 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128">
+  <defs>
+    <linearGradient id="rimE" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#efe8ff"/><stop offset=".4" stop-color="#a57cff"/><stop offset="1" stop-color="#4b2596"/>
+    </linearGradient>
+    <linearGradient id="faceE" x1="0" y1="0" x2=".6" y2="1">
+      <stop offset="0" stop-color="#3d2476"/><stop offset=".55" stop-color="#221345"/><stop offset="1" stop-color="#120a26"/>
+    </linearGradient>
+    <linearGradient id="mintE" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#8dffd6"/><stop offset="1" stop-color="#1fc98c"/>
+    </linearGradient>
+    <linearGradient id="lavE" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#f6f1ff"/><stop offset="1" stop-color="#b79bff"/>
+    </linearGradient>
+    <radialGradient id="glowE" cx=".5" cy=".36" r=".62">
+      <stop offset="0" stop-color="#a57cff" stop-opacity=".5"/><stop offset="1" stop-color="#9366f9" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="ribE" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#9366f9"/><stop offset="1" stop-color="#4e2799"/>
+    </linearGradient>
+    <linearGradient id="shineE" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#ffffff" stop-opacity=".22"/><stop offset="1" stop-color="#ffffff" stop-opacity="0"/>
+    </linearGradient>
+  </defs>
+  <polygon points="64,3 117,33.5 117,94.5 64,125 11,94.5 11,33.5" fill="url(#rimE)"/>
+  <polygon points="64,9.5 111,36.5 111,91.5 64,118.5 17,91.5 17,36.5" fill="#0c0719"/>
+  <polygon points="64,13.5 107,38.5 107,89.5 64,114.5 21,89.5 21,38.5" fill="url(#faceE)"/>
+  <polygon points="64,13.5 107,38.5 107,89.5 64,114.5 21,89.5 21,38.5" fill="url(#glowE)"/>
+  <path d="M64 13.5 107 38.5v20L64 40 21 58.5v-20z" fill="url(#shineE)"/>
+  <polygon points="64,19 102,41 102,87 64,109 26,87 26,41" fill="none" stroke="rgba(230,218,254,.3)" stroke-width="1.3"/>
+  <path d="M33 77c9.5-4 20.5-4 31 1 10.5-5 21.5-5 31-1v14c-9.5-4-20.5-4-31 1-10.5-5-21.5-5-31-1z" fill="url(#lavE)"/>
+  <path d="M64 78v14" stroke="#5a2fb0" stroke-width="1.8"/>
+  <path d="M38 81.5c6.5-2 13.5-2 21 1M69 82.5c7.5-3 14.5-3 21-1M38 86c6.5-2 13.5-2 21 1M69 87c7.5-3 14.5-3 21-1" stroke="#8a6fd8" stroke-width="1.1" fill="none" stroke-linecap="round"/>
+  <path d="M64 32 100 46.5 64 61 28 46.5z" fill="url(#lavE)" stroke="#2a1656" stroke-width="1.3" stroke-linejoin="round"/>
+  <path d="M45 52.5V63c0 5.5 8.5 9.5 19 9.5s19-4 19-9.5V52.5L64 60z" fill="#b79bff"/>
+  <path d="M45 52.5V63c0 5.5 8.5 9.5 19 9.5V60z" fill="#9d7cec"/>
+  <path d="M95 48.5v15" stroke="url(#mintE)" stroke-width="2.6" stroke-linecap="round"/>
+  <circle cx="95" cy="66.5" r="3.6" fill="url(#mintE)"/>
+  <circle cx="64" cy="46.5" r="2.4" fill="#2ee8a5"/>
+</svg>

@@ -1,0 +1,35 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128">
+  <defs>
+    <linearGradient id="rimL" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#efe8ff"/><stop offset=".4" stop-color="#a57cff"/><stop offset="1" stop-color="#4b2596"/>
+    </linearGradient>
+    <linearGradient id="faceL" x1="0" y1="0" x2=".6" y2="1">
+      <stop offset="0" stop-color="#3d2476"/><stop offset=".55" stop-color="#221345"/><stop offset="1" stop-color="#120a26"/>
+    </linearGradient>
+    <linearGradient id="mintL" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#8dffd6"/><stop offset="1" stop-color="#1fc98c"/>
+    </linearGradient>
+    <linearGradient id="lavL" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#f6f1ff"/><stop offset="1" stop-color="#b79bff"/>
+    </linearGradient>
+    <radialGradient id="glowL" cx=".5" cy=".36" r=".62">
+      <stop offset="0" stop-color="#a57cff" stop-opacity=".5"/><stop offset="1" stop-color="#9366f9" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="ribL" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#9366f9"/><stop offset="1" stop-color="#4e2799"/>
+    </linearGradient>
+    <linearGradient id="shineL" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#ffffff" stop-opacity=".22"/><stop offset="1" stop-color="#ffffff" stop-opacity="0"/>
+    </linearGradient>
+  </defs>
+  <path d="M64 3 115 19.5V60c0 30.5-20.5 52.5-51 65C33.5 112.5 13 90.5 13 60V19.5z" fill="url(#rimL)"/>
+  <path d="M64 9.5 108.5 23.8V60c0 26.8-17.5 46.5-44.5 57.5C37 106.5 19.5 86.8 19.5 60V23.8z" fill="#0c0719"/>
+  <path d="M64 13.5 104.5 26.5V60c0 24.3-16 44-40.5 54.5C39.5 104 23.5 84.3 23.5 60V26.5z" fill="url(#faceL)"/>
+  <path d="M64 13.5 104.5 26.5V60c0 24.3-16 44-40.5 54.5C39.5 104 23.5 84.3 23.5 60V26.5z" fill="url(#glowL)"/>
+  <path d="M64 13.5 104.5 26.5v16L64 31 23.5 42.5v-16z" fill="url(#shineL)"/>
+  <path d="M64 19 99.5 30.3V60c0 21-14 37.5-35.5 47C42.5 97.5 28.5 81 28.5 60V30.3z" fill="none" stroke="rgba(230,218,254,.3)" stroke-width="1.3"/>
+  <path d="M64 91C49.5 80.8 37 71.5 37 58c0-8.3 6.2-14.5 14-14.5 5.2 0 9.8 2.7 13 7 3.2-4.3 7.8-7 13-7 7.8 0 14 6.2 14 14.5 0 13.5-12.5 22.8-27 33z" fill="url(#mintL)" stroke="#0b3a2b" stroke-width="1.3" stroke-linejoin="round"/>
+  <path d="M45.5 51.5c2-3 5-4.6 8.2-4.2" stroke="rgba(255,255,255,.6)" stroke-width="2.4" stroke-linecap="round" fill="none"/>
+  <path d="M39.5 64.5h10.5l4.2-8.5 6.3 17 5.2-12.5 3.2 4h19.6" fill="none" stroke="#f7f5ff" stroke-width="3.1" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M64 25.5l2 4.2 4.6.6-3.4 3.1.9 4.5-4.1-2.2-4.1 2.2.9-4.5-3.4-3.1 4.6-.6z" fill="url(#lavL)"/>
+</svg>
