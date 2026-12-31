@@ -320,10 +320,111 @@ function renderProfile(d) {
       top.length ? h('div', { class: 'posts' }, top.map(postCard)) : h('p', { class: 'empty-note', text: 'No recent original posts were found.' }));
   }
 
-  result.replaceChildren(h('div', { class: 'result-grid' }, profile, side), insightsBlock, h('div', { class: 'blocks' }, tipsBlock, histBlock), ...(pythPostsBlock ? [pythPostsBlock] : []), postsBlock);
+  result.replaceChildren(h('div', { class: 'result-grid' }, profile, side), warriorCard(d), insightsBlock, h('div', { class: 'blocks' }, tipsBlock, histBlock), ...(pythPostsBlock ? [pythPostsBlock] : []), postsBlock);
 
   showResult();
   if (pendingScroll) { pendingScroll = false; requestAnimationFrame(scrollToResult); }
+}
+
+// ---------- Pyth Warrior avatar ----------
+const warriorImages = new Map(); // username(lower) -> object URL of the generated PNG
+const WARRIOR_STEPS = ['Reading your profile picture…', 'Putting on the Pyth cap and gi…', 'Forging the glowing purple sword…', 'Charging the purple energy…', 'Adding the final details…'];
+function warriorShare(name) {
+  const text = 'I turned my X profile picture into a Pyth Warrior on Pyth Pulse ⚔️ Create yours:';
+  window.open('https://x.com/intent/post?text=' + encodeURIComponent(text) + '&url=' + encodeURIComponent(shareUrl(name)), '_blank', 'noopener');
+}
+function warriorCard(d) {
+  const name = d.name, key = String(name).toLowerCase();
+  const st = d.avatar && typeof d.avatar === 'object' ? d.avatar : null;
+  const stage = h('div', { class: 'warrior-stage' });
+  const body = h('div', { class: 'warrior-body' });
+  const card = h('section', { class: 'card block wide warrior', id: 'warrior' },
+    h('div', { class: 'warrior-grid' }, stage, body));
+  const pic = typeof d.profileImage === 'string' && /^https:\/\/pbs\.twimg\.com\//.test(d.profileImage) ? d.profileImage : null;
+
+  const preview = () => h('div', { class: 'warrior-preview', 'aria-hidden': 'true' },
+    h('div', { class: 'wp-ring' }),
+    pic ? h('img', { class: 'wp-pic', src: pic, alt: '', referrerpolicy: 'no-referrer', loading: 'lazy' })
+      : h('div', { class: 'wp-pic wp-initials', text: initials(name) }),
+    h('img', { class: 'wp-logo', src: '/pyth-logo.png', alt: '' }),
+    h('span', { class: 'wp-spark s1' }), h('span', { class: 'wp-spark s2' }), h('span', { class: 'wp-spark s3' }));
+
+  const spark = '<svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l1.9 5.1L19 10l-5.1 1.9L12 17l-1.9-5.1L5 10l5.1-1.9L12 3z"/><path d="M19 16l.7 1.8 1.8.7-1.8.7L19 21l-.7-1.8-1.8-.7 1.8-.7L19 16z"/></svg>';
+  const kicker = (...extra) => h('div', { class: 'warrior-kicker' }, h('img', { src: '/pyth-logo.png', alt: '' }), 'Pyth Warrior', ...extra);
+  const note = 'Turn the profile picture of @' + name + ' into a cel-shaded anime warrior with the Pyth sword, cap and purple energy. Your face, hair and glasses are kept.';
+  const head = sub => [kicker(h('span', { class: 'warrior-free', text: 'Free' })), h('h3', { class: 'warrior-title', text: 'Generate your Pyth Warrior' }), h('p', { class: 'warrior-sub', text: sub })];
+
+  function showIdle() {
+    stage.replaceChildren(preview());
+    const btn = h('button', { class: 'btn btn-primary warrior-btn', type: 'button', onclick: () => generate() }, svg(spark), 'Generate your Pyth Warrior');
+    body.replaceChildren(...head(note), h('div', { class: 'warrior-actions' }, btn),
+      h('p', { class: 'warrior-fine', text: 'Takes about 5–20 seconds. Each warrior is created once and saved, so you can come back to it anytime.' }));
+  }
+  function showMessage(title, msg, kind) {
+    stage.replaceChildren(preview());
+    body.replaceChildren(...head(note), h('div', { class: 'warrior-msg' + (kind ? ' ' + kind : ''), role: 'status' }, h('b', { text: title }), h('span', { text: msg })));
+  }
+  function showLoading() {
+    const label = h('p', { class: 'warrior-step', text: WARRIOR_STEPS[0] });
+    const bar = h('i');
+    stage.replaceChildren(h('div', { class: 'warrior-loading', role: 'status', 'aria-live': 'polite' },
+      h('div', { class: 'wl-aura' }), h('div', { class: 'wl-ring' }), h('div', { class: 'wl-ring r2' }),
+      h('img', { class: 'wl-logo', src: '/pyth-logo.png', alt: '' })));
+    body.replaceChildren(kicker(h('span', { class: 'warrior-free', text: 'Free' })), h('h3', { class: 'warrior-title', text: 'Generate your Pyth Warrior' }),
+      h('p', { class: 'warrior-sub', text: 'Creating the Pyth Warrior for @' + name + '. Please keep this page open.' }), label,
+      h('div', { class: 'wl-bar' }, bar));
+    const start = Date.now();
+    const timer = setInterval(() => {
+      if (!card.isConnected || !stage.querySelector('.warrior-loading')) { clearInterval(timer); return; }
+      const sec = (Date.now() - start) / 1000;
+      label.textContent = WARRIOR_STEPS[Math.min(WARRIOR_STEPS.length - 1, Math.floor(sec / 3.5))];
+      bar.style.width = Math.min(95, 100 * (1 - Math.exp(-sec / 7))) + '%';
+    }, 300);
+  }
+  function showResultImage(url) {
+    warriorImages.set(key, url);
+    stage.replaceChildren(h('img', { class: 'warrior-img', src: url, alt: 'Pyth Warrior avatar of @' + name, width: '1024', height: '1024' }));
+    body.replaceChildren(
+      kicker(h('span', { class: 'warrior-free', text: 'Free' })),
+      h('h3', { class: 'warrior-title' }, '@' + name + ' as a Pyth Warrior'),
+      h('p', { class: 'warrior-sub', text: 'Download the image and share it with the Pyth community.' }),
+      h('div', { class: 'warrior-actions' },
+        h('a', { class: 'btn btn-primary', href: url, download: name + '-pyth-warrior.png', onclick: () => toast('Pyth Warrior image downloaded') }, svg(ICONS.download), 'Download PNG'),
+        h('button', { class: 'btn btn-x', type: 'button', onclick: () => warriorShare(name) }, svg(ICONS.x), 'Share on X')),
+      h('p', { class: 'warrior-fine', text: 'AI-generated community art. Not affiliated with or endorsed by Pyth Network.' }));
+  }
+  async function generate() {
+    showLoading();
+    try {
+      const r = await fetch('/api/avatar?u=' + encodeURIComponent(name), { method: 'POST' });
+      if (r.ok && (r.headers.get('content-type') || '').startsWith('image/')) {
+        showResultImage(URL.createObjectURL(await r.blob()));
+        return;
+      }
+      let j = {}; try { j = await r.json(); } catch {}
+      if (j.state === 'quota') showMessage('Free quota used up', j.error || "Today's free avatar quota is used up — try again after 6:00 AM Bangladesh time (00:00 UTC)", 'warn');
+      else if (j.state === 'ip_limit' || r.status === 429) showMessage('Hourly limit reached', j.error || 'Please try again later.', 'warn');
+      else if (j.state === 'coming_soon') showMessage('Coming soon', 'Pyth Warrior avatars are coming soon. Please check back later.');
+      else if (j.state === 'refresh') showMessage('Available after refresh', j.error || 'Your Pyth Warrior becomes available after this profile refreshes.');
+      else showMessage('Could not create the image', j.error || 'Please try again in a moment.', 'warn');
+    } catch { showMessage('Connection problem', 'Could not reach Pyth Pulse. Check your connection and try again.', 'warn'); }
+  }
+  async function loadCached() {
+    stage.replaceChildren(preview());
+    try {
+      const r = await fetch('/api/avatar?u=' + encodeURIComponent(name) + '&image=1');
+      if (!r.ok) { showIdle(); return; }
+      showResultImage(URL.createObjectURL(await r.blob()));
+    } catch { showIdle(); }
+  }
+
+  if (warriorImages.has(key)) showResultImage(warriorImages.get(key));
+  else if (st && st.state === 'ready') loadCached();
+  else if (!st || st.state === 'coming_soon') showMessage('Coming soon', 'Pyth Warrior avatars are coming soon. Please check back later.');
+  else if (st.state === 'refresh') showMessage('Available after refresh', 'Your Pyth Warrior becomes available after this profile refreshes (each score refreshes at most once every 24 hours).');
+  else if (st.state === 'quota') showMessage('Free quota used up', st.message || "Today's free avatar quota is used up — try again after 6:00 AM Bangladesh time (00:00 UTC)", 'warn');
+  else showIdle();
+  return card;
 }
 
 // ---------- Share card (canvas → PNG) ----------

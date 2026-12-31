@@ -362,3 +362,43 @@ img.brand-mark{display:block;flex:none;object-fit:cover;border-radius:50%;box-sh
  .hero-emblem-ring img{width:52px;height:52px}
  .hero-emblem-line{width:42px}
 }
+
+/* ---------- Pyth Warrior avatar ---------- */
+.warrior{margin-top:1.1rem;overflow:hidden;background:radial-gradient(120% 140% at 0% 0%,rgba(139,92,246,.20),transparent 55%),radial-gradient(90% 120% at 100% 100%,rgba(217,70,239,.12),transparent 60%),linear-gradient(180deg,rgba(255,255,255,.05),rgba(255,255,255,.02))}
+.warrior-grid{display:grid;grid-template-columns:minmax(0,340px) minmax(0,1fr);gap:2rem;align-items:center;padding:1.6rem}
+.warrior-stage{position:relative;aspect-ratio:1/1;border-radius:22px;overflow:hidden;border:1px solid rgba(196,176,255,.22);background:radial-gradient(circle at 50% 45%,#3b1d78 0%,#1a0d36 55%,#0b0716 100%);box-shadow:0 24px 60px -24px rgba(139,92,246,.75),inset 0 1px 0 rgba(255,255,255,.08)}
+.warrior-preview,.warrior-loading{position:absolute;inset:0;display:grid;place-items:center}
+.warrior-preview::before{content:"";position:absolute;inset:-30%;background:conic-gradient(from 0deg,transparent 0 8%,rgba(217,70,239,.35) 12%,transparent 18% 30%,rgba(139,92,246,.45) 36%,transparent 44% 58%,rgba(232,121,249,.3) 64%,transparent 70% 84%,rgba(139,92,246,.4) 90%,transparent 96%);animation:wspin 18s linear infinite;filter:blur(6px)}
+.wp-ring{position:absolute;width:62%;aspect-ratio:1;border-radius:50%;border:1px dashed rgba(230,218,254,.28);animation:wspin 30s linear infinite reverse}
+.wp-pic{position:relative;width:46%;aspect-ratio:1;border-radius:50%;object-fit:cover;border:3px solid rgba(230,218,254,.75);box-shadow:0 0 0 8px rgba(139,92,246,.22),0 0 50px rgba(217,70,239,.55)}
+.wp-initials{display:grid;place-items:center;font-family:var(--display);font-weight:700;font-size:2.6rem;color:#fff;background:linear-gradient(135deg,#8b5cf6,#5b2fc4)}
+.wp-logo{position:absolute;width:22%;right:17%;bottom:17%;border-radius:50%;box-shadow:0 8px 24px rgba(0,0,0,.55),0 0 0 3px rgba(11,7,22,.9)}
+.wp-spark{position:absolute;width:8px;height:8px;border-radius:50%;background:#f5d0fe;box-shadow:0 0 14px 4px rgba(232,121,249,.8);animation:wpulse 2.4s ease-in-out infinite}
+.wp-spark.s1{top:18%;left:22%}.wp-spark.s2{top:26%;right:18%;animation-delay:.8s;width:6px;height:6px}.wp-spark.s3{bottom:20%;left:20%;animation-delay:1.5s;width:5px;height:5px}
+.warrior-img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;display:block;animation:wreveal .8s ease both}
+.warrior-loading .wl-aura{position:absolute;inset:-20%;background:conic-gradient(from 90deg,rgba(139,92,246,0),rgba(217,70,239,.55),rgba(139,92,246,0) 40%,rgba(167,139,250,.5) 70%,rgba(139,92,246,0));animation:wspin 3.2s linear infinite;filter:blur(10px)}
+.wl-ring{position:absolute;width:58%;aspect-ratio:1;border-radius:50%;border:2px solid transparent;border-top-color:#e879f9;border-right-color:rgba(167,139,250,.7);animation:wspin 1.4s linear infinite}
+.wl-ring.r2{width:74%;border-top-color:rgba(196,176,255,.7);border-right-color:transparent;border-bottom-color:#a78bfa;animation-duration:2.4s;animation-direction:reverse}
+.wl-logo{position:relative;width:30%;border-radius:50%;animation:wpulse 1.6s ease-in-out infinite;box-shadow:0 0 60px rgba(217,70,239,.7)}
+.warrior-kicker{display:inline-flex;align-items:center;gap:.5rem;font-size:.78rem;font-weight:700;letter-spacing:.14em;text-transform:uppercase;color:var(--lav-2);margin-bottom:.7rem}
+.warrior-kicker img{width:22px;height:22px;border-radius:50%}
+.warrior-free{letter-spacing:.06em;font-size:.68rem;padding:.15rem .5rem;border-radius:99px;background:rgba(94,224,181,.12);border:1px solid rgba(94,224,181,.35);color:var(--good)}
+.warrior-title{font-family:var(--display);font-size:clamp(1.4rem,2.4vw,1.9rem);margin:0 0 .55rem;line-height:1.15}
+.warrior-sub{color:var(--mute);margin:0 0 1.2rem;max-width:56ch;line-height:1.6}
+.warrior-actions{display:flex;flex-wrap:wrap;gap:.7rem}
+.warrior-btn{padding:.85rem 1.35rem;font-size:1rem}
+.warrior-fine{color:var(--dim);font-size:.84rem;margin:.9rem 0 0}
+.warrior-step{color:var(--lav);font-weight:600;margin:0 0 .7rem}
+.wl-bar{height:8px;border-radius:99px;background:rgba(230,218,254,.08);overflow:hidden;max-width:420px}
+.wl-bar i{display:block;height:100%;width:4%;border-radius:99px;background:linear-gradient(90deg,#5b2fc4,#8b5cf6,#e879f9);transition:width .4s ease;box-shadow:0 0 16px rgba(217,70,239,.6)}
+.warrior-msg{display:flex;flex-direction:column;gap:.25rem;padding:.9rem 1.1rem;border-radius:14px;border:1px solid var(--line-2);background:var(--panel);max-width:60ch}
+.warrior-msg b{color:var(--lav)}
+.warrior-msg span{color:var(--mute);font-size:.93rem;line-height:1.55}
+.warrior-msg.warn{border-color:rgba(246,197,107,.35);background:rgba(246,197,107,.06)}
+.warrior-msg.warn b{color:var(--warn)}
+@keyframes wspin{to{transform:rotate(360deg)}}
+@keyframes wpulse{0%,100%{transform:scale(1);opacity:.85}50%{transform:scale(1.08);opacity:1}}
+@keyframes wreveal{from{opacity:0;transform:scale(1.04);filter:blur(8px)}to{opacity:1;transform:none;filter:none}}
+@media (max-width:860px){.warrior-grid{grid-template-columns:1fr;gap:1.3rem;padding:1.1rem}.warrior-stage{max-width:420px;width:100%;margin:0 auto}}
+@media (max-width:520px){.warrior-actions .btn{width:100%}}
+@media (prefers-reduced-motion:reduce){.warrior-preview::before,.wp-ring,.wp-spark,.wl-ring,.wl-logo,.warrior-loading .wl-aura,.warrior-img{animation:none}}

@@ -65,7 +65,9 @@ async function analyse(name) {
   const today = new Date().toISOString().slice(0, 10);
   const history = [...(old?.history || []).filter(h => h.date !== today), { date: today, total }].slice(-14);
   db[key] = {
-    at: Date.now(), name: user.username || name, followers: user.followers_count || 0,
+    at: Date.now(), name: user.username || name,
+    // Profile picture from the same /info response (no extra Sorsa calls), used for the Pyth Warrior avatar
+    profileImage: safeProfileImage(user.profile_image_url || user.profile_image_url_https || (old && old.profileImage) || ''), followers: user.followers_count || 0,
     posts: user.tweets_count || 0, likes: Math.round(likes), sorsaScore, parts, total, badges, history,
     tips: ai && Array.isArray(ai.tips) ? ai.tips.slice(0, 3) : [],
     top: [...posts].sort((a, b) => (b.likes_count || 0) - (a.likes_count || 0)).slice(0, 3)
@@ -191,6 +193,141 @@ function contribution(posts, pythPosts) {
   };
 }
 
+
+// ---- Pyth Warrior avatar generator (Cloudflare Workers AI, FLUX.2 [klein] 4B, free daily allocation) ----
+const { jpegToPng } = require('./imagecodec.js');
+const CF_ACCOUNT_ID = (process.env.CF_ACCOUNT_ID || '').trim();
+const CF_AI_TOKEN = (process.env.CF_AI_TOKEN || '').trim();
+const AVATAR_MODEL = '@cf/black-forest-labs/flux-2-klein-4b';
+const AVATAR_DIR = path.join(__dirname, 'avatars');
+const STYLE_REF = path.join(__dirname, 'assets', 'warrior-style.jpg');
+const AVATAR_DAILY_CAP = Number(process.env.AVATAR_DAILY_CAP) || 80;
+const AVATAR_IP_HOURLY = 3;
+const QUOTA_MSG = "Today's free avatar quota is used up — try again after 6:00 AM Bangladesh time (00:00 UTC)";
+const AVATAR_PROMPT = 'Image 0 is a person\'s profile picture. Image 1 shows the target art style, outfit, weapon and pose (its head area is blank on purpose). Draw the person from image 0 as the warrior in image 1: same cel-shaded anime style with bold dark outlines, same white-and-lavender baseball cap, same light grey martial-arts gi with dark belt, same orange cloth wrapping on the forearm, same huge jagged glowing purple sword resting over the shoulder with the four-pointed purple cross-guard and round Pyth "P" logo in front of the face, same swirling purple and magenta energy background. The warrior\'s head must be the person from image 0: keep their face shape, hair colour and hairstyle, skin tone, glasses, facial markings and accessories, with glowing magenta-purple eyes. Do not invent an old man\'s face. Square 1:1.';
+try { fs.mkdirSync(AVATAR_DIR, { recursive: true }); } catch {}
+const avatarMem = new Map();
+const avatarJobs = new Map();
+const avatarIpHits = new Map(); // ip -> timestamps of generations in the last hour
+let avatarDay = { day: '', count: 0, exhausted: false };
+const utcDay = () => new Date().toISOString().slice(0, 10);
+const quotaFile = () => path.join(AVATAR_DIR, 'quota.json');
+try { const q = JSON.parse(fs.readFileSync(quotaFile(), 'utf8')); if (q && q.day === utcDay()) avatarDay = { day: q.day, count: Number(q.count) || 0, exhausted: !!q.exhausted }; } catch {}
+function saveQuota() { try { fs.writeFileSync(quotaFile(), JSON.stringify(avatarDay)); } catch {} }
+function rollDay() { if (avatarDay.day !== utcDay()) { avatarDay = { day: utcDay(), count: 0, exhausted: false }; saveQuota(); } }
+const avatarConfigured = () => !!(CF_ACCOUNT_ID && CF_AI_TOKEN);
+const avatarFile = key => path.join(AVATAR_DIR, key + '.png');
+function cachedAvatar(key) {
+  if (avatarMem.has(key)) return avatarMem.get(key);
+  try { const b = fs.readFileSync(avatarFile(key)); avatarMem.set(key, b); return b; } catch { return null; }
+}
+// Only X profile-image URLs on pbs.twimg.com are ever fetched (no SSRF).
+function safeProfileImage(u) {
+  if (typeof u !== 'string' || !u) return null;
+  let url; try { url = new URL(u.replace(/_normal\.(jpg|jpeg|png|webp|gif)$/i, '_400x400.$1')); } catch { return null; }
+  if (url.protocol !== 'https:' || url.hostname !== 'pbs.twimg.com' || url.port || url.username || url.password) return null;
+  if (!/^\/profile_images\//.test(url.pathname)) return null;
+  return url.href;
+}
+function profileImageOf(entry) { return safeProfileImage(entry && (entry.profileImage || entry.profile_image_url)); }
+
+async function fetchProfileImage(url) {
+  const safe = safeProfileImage(url);
+  if (!safe) throw Object.assign(new Error('bad image url'), { code: 'badurl' });
+  const r = await fetch(safe, { redirect: 'manual', signal: AbortSignal.timeout(15000) });
+  if (!r.ok) throw Object.assign(new Error('profile image unavailable'), { code: 'img' });
+  const type = (r.headers.get('content-type') || '').split(';')[0].trim();
+  if (!/^image\/(jpeg|png|webp|gif)$/.test(type)) throw Object.assign(new Error('profile image unavailable'), { code: 'img' });
+  const buf = Buffer.from(await r.arrayBuffer());
+  if (buf.length > 5e6) throw Object.assign(new Error('profile image too large'), { code: 'img' });
+  return { buf, type };
+}
+
+async function generateAvatar(profileUrl) {
+  const img = await fetchProfileImage(profileUrl);
+  const fd = new FormData();
+  fd.append('prompt', AVATAR_PROMPT);
+  fd.append('width', '1024'); fd.append('height', '1024');
+  fd.append('input_image_0', new Blob([img.buf], { type: img.type }), 'profile.' + img.type.split('/')[1]);
+  fd.append('input_image_1', new Blob([fs.readFileSync(STYLE_REF)], { type: 'image/jpeg' }), 'style.jpg');
+  const r = await fetch('https://api.cloudflare.com/client/v4/accounts/' + encodeURIComponent(CF_ACCOUNT_ID) + '/ai/run/' + AVATAR_MODEL, {
+    method: 'POST', headers: { Authorization: 'Bearer ' + CF_AI_TOKEN }, body: fd, signal: AbortSignal.timeout(90000)
+  });
+  const text = await r.text();
+  let j = null; try { j = JSON.parse(text); } catch {}
+  if (r.status === 429 || (j && Array.isArray(j.errors) && j.errors.some(e => /quota|neuron|limit|capacity/i.test(String(e && e.message)))))
+    throw Object.assign(new Error('quota'), { code: 'quota' });
+  const b64 = j && j.result && j.result.image;
+  if (!r.ok || !b64) throw Object.assign(new Error('generation failed (' + r.status + ')'), { code: 'cf' });
+  return jpegToPng(Buffer.from(b64, 'base64'));
+}
+
+function avatarStatus(key) {
+  const entry = db[key];
+  if (!entry) return { state: 'unknown' };
+  if (cachedAvatar(key)) return { state: 'ready', cached: true, image: '/api/avatar?u=' + encodeURIComponent(key) + '&image=1' };
+  if (!avatarConfigured()) return { state: 'coming_soon' };
+  if (!profileImageOf(entry)) return { state: 'refresh' };
+  rollDay();
+  if (avatarDay.exhausted || avatarDay.count >= AVATAR_DAILY_CAP) return { state: 'quota', message: QUOTA_MSG };
+  return { state: 'available', cached: false };
+}
+
+async function handleAvatar(req, res, url, send) {
+  const name = (url.searchParams.get('u') || '').replace(/^@/, '');
+  if (!/^\w{1,15}$/.test(name)) return send(400, { error: 'Invalid username' });
+  const key = name.toLowerCase();
+  if (req.method === 'GET' || req.method === 'HEAD') {
+    if (url.searchParams.get('image') === '1') {
+      const b = db[key] || cachedAvatar(key) ? cachedAvatar(key) : null;
+      if (!b) return send(404, { error: 'No avatar yet' });
+      res.writeHead(200, { 'Content-Type': 'image/png', 'Cache-Control': 'public, max-age=86400', 'X-Content-Type-Options': 'nosniff' });
+      return res.end(req.method === 'HEAD' ? undefined : b);
+    }
+    const st = avatarStatus(key);
+    return send(st.state === 'unknown' ? 404 : 200, st.state === 'unknown' ? { error: 'Check this profile first.' } : st);
+  }
+  if (req.method !== 'POST') return send(405, { error: 'Method not allowed' });
+  const entry = db[key];
+  if (!entry) return send(404, { error: 'Check this profile first.' });
+  const have = cachedAvatar(key);
+  if (have) { res.writeHead(200, { 'Content-Type': 'image/png', 'Cache-Control': 'public, max-age=86400', 'X-Avatar-Cached': '1' }); return res.end(have); }
+  if (!avatarConfigured()) return send(503, { state: 'coming_soon', error: 'Pyth Warrior avatars are coming soon.' });
+  const pic = profileImageOf(entry);
+  if (!pic) return send(409, { state: 'refresh', error: 'Your Pyth Warrior becomes available after this profile refreshes (each score refreshes at most once every 24 hours).' });
+  rollDay();
+  if (avatarDay.exhausted || avatarDay.count >= AVATAR_DAILY_CAP) return send(429, { state: 'quota', error: QUOTA_MSG });
+  const ip = String(req.headers['x-forwarded-for'] || req.socket.remoteAddress).split(',')[0].trim();
+  const now = Date.now();
+  const recent = (avatarIpHits.get(ip) || []).filter(t => now - t < 3600e3);
+  if (!avatarJobs.has(key) && recent.length >= AVATAR_IP_HOURLY)
+    return send(429, { state: 'ip_limit', error: 'You can create up to ' + AVATAR_IP_HOURLY + ' new Pyth Warrior avatars per hour. Please try again later.' });
+  try {
+    let job = avatarJobs.get(key);
+    if (!job) {
+      recent.push(now); avatarIpHits.set(ip, recent);
+      avatarDay.count++; saveQuota();
+      job = generateAvatar(pic).then(png => {
+        avatarMem.set(key, png);
+        try { fs.writeFileSync(avatarFile(key), png); } catch {}
+        return png;
+      }).catch(e => {
+        avatarDay.count = Math.max(0, avatarDay.count - (e.code === 'quota' ? 0 : 1));
+        if (e.code === 'quota') avatarDay.exhausted = true;
+        saveQuota();
+        throw e;
+      }).finally(() => avatarJobs.delete(key));
+      avatarJobs.set(key, job);
+    }
+    const png = await job;
+    res.writeHead(200, { 'Content-Type': 'image/png', 'Cache-Control': 'public, max-age=86400' });
+    return res.end(png);
+  } catch (e) {
+    if (e.code === 'quota') return send(429, { state: 'quota', error: QUOTA_MSG });
+    return send(502, { state: 'error', error: 'Could not create the Pyth Warrior image right now. Please try again in a moment.' });
+  }
+}
+
 const hits = new Map();
 setInterval(() => hits.clear(), 3600e3);
 
@@ -215,13 +352,14 @@ http.createServer(async (req, res) => {
       });
       return send(200, rows.slice(0, 50));
     }
+  if (url.pathname === '/api/avatar') return handleAvatar(req, res, url, send);
   if (url.pathname === '/api/profile') {
     const name = (url.searchParams.get('u') || '').replace(/^@/, '');
     if (!/^\w{1,15}$/.test(name)) return send(400, { error: 'Invalid username' });
     const ip = String(req.headers['x-forwarded-for'] || req.socket.remoteAddress).split(',')[0].trim(), count = (hits.get(ip) || 0) + 1;
     hits.set(ip, count);
     if (count > 20) return send(429, { error: 'Too many requests. Try again later.' });
-    try { return send(200, await analyse(name)); }
+    try { const prof = await analyse(name); return send(200, { ...prof, avatar: avatarStatus(name.toLowerCase()) }); }
     catch (e) { return send(502, { error: e.message }); }
   }
   if ((req.method === 'GET' || req.method === 'HEAD') && !url.pathname.startsWith('/api/') && serveStatic(url.pathname, res)) return;
