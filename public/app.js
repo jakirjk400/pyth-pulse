@@ -344,12 +344,20 @@ async function downloadCard(d) {
   rr(x, 24, 24, W - 48, H - 48, 28); x.strokeStyle = 'rgba(230,218,254,.16)'; x.lineWidth = 2; x.stroke();
 
   // logo mark
-  x.save(); x.translate(64, 56); x.scale(.72, .72);
-  rr(x, 0, 0, 64, 64, 16); x.fillStyle = '#120b22'; x.fill();
-  const lg = x.createLinearGradient(0, 0, 64, 64); lg.addColorStop(0, '#9b6bff'); lg.addColorStop(1, '#5b2fc4');
-  rr(x, 1.5, 1.5, 61, 61, 15); x.strokeStyle = lg; x.lineWidth = 3; x.stroke();
-  x.beginPath(); x.moveTo(8, 34); x.lineTo(18, 34); x.lineTo(23, 20); x.lineTo(31, 46); x.lineTo(37, 28); x.lineTo(41, 34); x.lineTo(56, 34);
-  x.strokeStyle = lg; x.lineWidth = 5; x.lineCap = 'round'; x.lineJoin = 'round'; x.stroke(); x.restore();
+  let brandLogo = null;
+  try { brandLogo = new Image(); brandLogo.src = '/pyth-logo.png'; await brandLogo.decode(); } catch { brandLogo = null; }
+  if (brandLogo) {
+    x.save(); x.beginPath(); x.arc(64 + 23, 56 + 23, 23, 0, Math.PI * 2); x.clip();
+    x.drawImage(brandLogo, 64, 56, 46, 46); x.restore();
+  } else {
+    // logo mark
+    x.save(); x.translate(64, 56); x.scale(.72, .72);
+    rr(x, 0, 0, 64, 64, 16); x.fillStyle = '#120b22'; x.fill();
+    const lg = x.createLinearGradient(0, 0, 64, 64); lg.addColorStop(0, '#9b6bff'); lg.addColorStop(1, '#5b2fc4');
+    rr(x, 1.5, 1.5, 61, 61, 15); x.strokeStyle = lg; x.lineWidth = 3; x.stroke();
+    x.beginPath(); x.moveTo(8, 34); x.lineTo(18, 34); x.lineTo(23, 20); x.lineTo(31, 46); x.lineTo(37, 28); x.lineTo(41, 34); x.lineTo(56, 34);
+    x.strokeStyle = lg; x.lineWidth = 5; x.lineCap = 'round'; x.lineJoin = 'round'; x.stroke(); x.restore();
+  }
   x.fillStyle = '#f4f0ff'; x.font = '700 32px "Space Grotesk", Inter, sans-serif'; x.fillText('Pyth Pulse', 124, 90);
   x.fillStyle = '#b3a9cc'; x.font = '500 20px Inter, sans-serif'; x.textAlign = 'right'; x.fillText('Community X scorecard', W - 64, 88); x.textAlign = 'left';
 

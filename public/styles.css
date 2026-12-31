@@ -346,3 +346,19 @@ details p{margin:0;padding:0 1.3rem 1.15rem;color:var(--mute)}
   .lb-metrics{display:flex;flex-wrap:wrap;gap:.2rem .9rem;grid-column:2 / 4;grid-row:2}
   .lb-row .lb-num{display:inline-flex}
 }
+
+/* Official Pyth Network logo */
+img.brand-mark{display:block;flex:none;object-fit:cover;border-radius:50%;box-shadow:0 0 0 1px rgba(196,176,255,.55),0 0 22px rgba(139,92,246,.45)}
+.hero{padding-top:clamp(2rem,4.5vw,3.5rem)}
+.hero-emblem{display:flex;align-items:center;justify-content:center;gap:1rem;margin:0 auto 1.25rem}
+.hero-emblem-ring{display:grid;place-items:center;padding:6px;border-radius:50%;background:linear-gradient(145deg,rgba(196,176,255,.28),rgba(113,66,207,.08));border:1px solid rgba(196,176,255,.38);box-shadow:0 0 60px rgba(139,92,246,.35),0 0 140px rgba(113,66,207,.2)}
+.hero-emblem-ring img{display:block;width:68px;height:68px;border-radius:50%;object-fit:cover}
+.hero-emblem-line{width:72px;height:1px;background:linear-gradient(90deg,transparent,rgba(196,176,255,.45))}
+.hero-emblem-line.reverse{transform:scaleX(-1)}
+@media(max-width:520px){
+ .hero{padding-top:1.6rem}
+ .hero-emblem{gap:.7rem;margin-bottom:1rem}
+ .hero-emblem-ring{padding:4px}
+ .hero-emblem-ring img{width:52px;height:52px}
+ .hero-emblem-line{width:42px}
+}

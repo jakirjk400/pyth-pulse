@@ -10,17 +10,23 @@
 <meta property="og:site_name" content="Pyth Pulse">
 <meta property="og:title" content="Pyth Pulse — Community X scorecard">
 <meta property="og:description" content="Enter an X username to see its Pulse score: content quality, engagement, Sorsa strength and Pyth loyalty, plus badges and tips.">
-<meta property="og:image" content="https://pyth-pulse.onrender.com/og.png">
+<meta property="og:image" content="https://pyth-pulse.onrender.com/og.png?v=pyth-logo">
+<meta property="og:image:type" content="image/png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="Pyth Pulse community scorecard featuring the Pyth Network logo">
 <meta property="og:url" content="https://pyth-pulse.onrender.com/">
 <meta name="twitter:card" content="summary_large_image">
 <meta name="twitter:title" content="Pyth Pulse — Community X scorecard">
 <meta name="twitter:description" content="Enter an X username to see its Pulse score: content quality, engagement, Sorsa strength and Pyth loyalty.">
-<meta name="twitter:image" content="https://pyth-pulse.onrender.com/og.png">
-<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<meta name="twitter:image" content="https://pyth-pulse.onrender.com/og.png?v=pyth-logo">
+<link rel="icon" href="/favicon.ico?v=pyth-logo" sizes="16x16 32x32 48x48 64x64">
+<link rel="icon" href="/favicon-32.png" type="image/png" sizes="32x32">
+<link rel="apple-touch-icon" href="/apple-touch-icon.png" sizes="180x180">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="/styles.css">
+<link rel="stylesheet" href="/styles.css?v=pyth-logo">
 </head>
 <body>
 <a class="skip" href="#main">Skip to content</a>
@@ -28,7 +34,7 @@
 
 <header class="nav" id="nav">
   <div class="wrap nav-in">
-    <a class="brand" href="/" aria-label="Pyth Pulse home"><svg class="brand-mark" viewBox="0 0 64 64" aria-hidden="true"><defs><linearGradient id="bg1" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#9b6bff"/><stop offset="1" stop-color="#5b2fc4"/></linearGradient></defs><rect width="64" height="64" rx="16" fill="#120b22"/><rect x="1.5" y="1.5" width="61" height="61" rx="15" fill="none" stroke="url(#bg1)" stroke-width="3"/><path d="M8 34h10l5-14 8 26 6-18 4 6h15" fill="none" stroke="url(#bg1)" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/></svg><span>Pyth Pulse</span><span class="brand-tag">Community</span></a>
+    <a class="brand" href="/" aria-label="Pyth Pulse home"><img class="brand-mark" src="/pyth-logo.png" alt="" width="400" height="400"><span>Pyth Pulse</span><span class="brand-tag">Community</span></a>
     <nav class="nav-links" aria-label="Sections">
       <a href="#how">How scoring works</a>
       <a href="#leaderboard">Leaderboard</a>
@@ -40,6 +46,7 @@
 
 <main id="main">
   <section class="hero wrap" id="check">
+    <div class="hero-emblem" aria-hidden="true"><span class="hero-emblem-line"></span><span class="hero-emblem-ring"><img src="/pyth-logo.png" alt="" width="400" height="400"></span><span class="hero-emblem-line reverse"></span></div>
     <span class="eyebrow"><span class="dot"></span>Community X scorecard</span>
     <h1>See the pulse of any <span class="grad">Pyth community</span> account</h1>
     <p class="lead">Enter an X username to get a 0–100 Pulse score built from content quality, engagement, Sorsa strength and Pyth loyalty, with badges, tips and a spot on the community leaderboard.</p>
@@ -100,7 +107,7 @@
 <footer class="footer">
   <div class="wrap foot-in">
     <div>
-      <div class="foot-brand"><svg class="brand-mark" viewBox="0 0 64 64" aria-hidden="true"><defs><linearGradient id="bg2" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#9b6bff"/><stop offset="1" stop-color="#5b2fc4"/></linearGradient></defs><rect width="64" height="64" rx="16" fill="#120b22"/><rect x="1.5" y="1.5" width="61" height="61" rx="15" fill="none" stroke="url(#bg1)" stroke-width="3"/><path d="M8 34h10l5-14 8 26 6-18 4 6h15" fill="none" stroke="url(#bg1)" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/></svg><span>Pyth Pulse</span></div>
+      <div class="foot-brand"><img class="brand-mark" src="/pyth-logo.png" alt="" width="400" height="400"><span>Pyth Pulse</span></div>
       <p class="foot-note">A community-made tool for Pyth community members. Not affiliated with or endorsed by Pyth Network, X or Sorsa. Scores are for fun and reflection, not an official rating.</p>
     </div>
     <div class="foot-links">
@@ -111,6 +118,6 @@
   </div>
 </footer>
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
-<script src="/app.js" defer></script>
+<script src="/app.js?v=pyth-logo" defer></script>
 </body>
 </html>
