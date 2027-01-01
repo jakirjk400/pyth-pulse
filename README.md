@@ -1,6 +1,6 @@
 # Pyth Pulse
 1. Install Node.js 20 or newer.
-2. Copy `.env.example` to `.env` and put in your Sorsa and Groq API keys.
+2. Copy `.env.example` to `.env` and put in your Weir and Groq API keys.
 3. Run `node --env-file=.env server.js`
 4. Open http://localhost:3000
 

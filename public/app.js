@@ -29,21 +29,91 @@ const ICONS = {
 
 const CATS = {
   'Content quality': { w: 35, label: 'Pyth Content Quality', desc: "AI rating of the account's recent Pyth posts for originality, accuracy and usefulness. If the account has no Pyth posts, all recent original posts are rated instead." },
-  'Engagement': { w: 25, desc: 'Likes, replies and reposts relative to views on recent posts.' },
-  'Sorsa strength': { w: 20, desc: "The account's Sorsa score, scaled to 0–100." },
-  'Pyth loyalty': { w: 20, desc: 'Share of recent original posts that mention Pyth.' }
+  'Engagement': { w: 25, desc: 'Likes, replies and reposts relative to views on recent posts, on a gentle curve.' },
+  'Reach': { w: 20, desc: "Average of two log-scaled measures: followers (10 or fewer = 0, 50,000+ = 100) and average views on the account's own recent posts (10 or fewer = 0, 10,000+ = 100)." },
+  'Pyth loyalty': { w: 20, label: 'Pyth Loyalty', desc: 'Based on all-time Pyth posts (50 = 80, 200+ = 100), with extra credit for recent posts about Pyth.' }
 };
 
 const BADGES = {
-  'Educator': { desc: 'Pyth Content Quality 75+', logo: '/badges/educator.svg' },
-  'Pyth Loyalist': { desc: '40%+ of recent posts mention Pyth', logo: '/badges/pyth-loyalist.svg' },
-  'Conversation Starter': { desc: 'Engagement 70+', logo: '/badges/conversation-starter.svg' }
+  "Official Pyth": {
+    "desc": "An official Pyth account, scored separately from the community.",
+    "logo": "/badges/official-pyth.svg",
+    "official": true,
+    "tier": "Official"
+  },
+  "Gold Pyth": {
+    "desc": "200+ all-time Pyth posts.",
+    "logo": "/badges/gold-pyth.svg",
+    "tier": "Gold"
+  },
+  "Viral": {
+    "desc": "A Pyth post with 10,000+ views.",
+    "logo": "/badges/viral.svg"
+  },
+  "Spotlight": {
+    "desc": "10,000+ Pyth impressions. 50,000+ upgrades to Gold.",
+    "logo": "/badges/spotlight.svg"
+  },
+  "Silver Pyth": {
+    "desc": "100+ all-time Pyth posts.",
+    "logo": "/badges/silver-pyth.svg",
+    "tier": "Silver"
+  },
+  "Hit Maker": {
+    "desc": "10+ successful Pyth posts.",
+    "logo": "/badges/hit-maker.svg"
+  },
+  "Pyth OG": {
+    "desc": "First Pyth post at least 12 months ago.",
+    "logo": "/badges/pyth-og.svg"
+  },
+  "Consistent": {
+    "desc": "Pyth posts in 6 or more different months.",
+    "logo": "/badges/consistent.svg"
+  },
+  "Bronze Pyth": {
+    "desc": "25+ all-time Pyth posts.",
+    "logo": "/badges/bronze-pyth.svg",
+    "tier": "Bronze"
+  },
+  "Wide Reach": {
+    "desc": "Reach score of 60+.",
+    "logo": "/badges/wide-reach.svg"
+  },
+  "Educator": {
+    "desc": "Pyth Content Quality 70+ for clear, informative Pyth posts.",
+    "logo": "/badges/educator.svg"
+  },
+  "Pyth Loyalist": {
+    "desc": "Pyth Loyalty 70+.",
+    "logo": "/badges/pyth-loyalist.svg"
+  },
+  "Conversation Starter": {
+    "desc": "Engagement 70+ for sparking community discussion.",
+    "logo": "/badges/conversation-starter.svg"
+  }
 };
+function badgeLogo(name, d) {
+  if (name === 'Spotlight' && d && d.badgeTiers && d.badgeTiers.Spotlight === 'Gold') return '/badges/spotlight-gold.svg';
+  return BADGES[name] ? BADGES[name].logo : '/badges/educator.svg';
+}
+function earnedBadges(d) {
+  const set = new Set(d.badges || []);
+  const names = Object.keys(BADGES).filter(n => set.has(n));
+  if (d.badgeTiers && d.badgeTiers.Spotlight === 'Gold' && set.has('Spotlight')) {
+    names.splice(names.indexOf('Spotlight'), 1);
+    names.splice(names[0] === 'Official Pyth' ? 1 : 0, 0, 'Spotlight');
+  }
+  return names;
+}
+function badgeNamesFor(d) {
+  return Object.keys(BADGES).filter(n => !BADGES[n].official || d.official);
+}
 const LOCK_SVG = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="11" width="14" height="10" rx="2.2"/><path d="M8 11V7.5a4 4 0 0 1 8 0V11"/></svg>';
-function badgeEmblem(name, earned, size) {
+function badgeEmblem(name, earned, size, d) {
   const b = BADGES[name];
   return h('span', { class: 'emblem' + (earned ? ' is-earned' : ' is-locked'), style: '--sz:' + (size || 64) + 'px', title: earned ? name + ' · Earned' : name + ' · Locked' },
-    h('img', { src: b ? b.logo : '/badges/educator.svg', alt: name + ' badge', width: '128', height: '128' }),
+    h('img', { src: badgeLogo(name, d), alt: name + ' badge', width: '128', height: '128' }),
     earned ? null : h('span', { class: 'emblem-lock', 'aria-hidden': 'true' }, svg(LOCK_SVG)));
 }
 
@@ -201,7 +271,7 @@ async function generateScoreCardBlob(d) {
   const [logoImg, pfpImg, ...loaded] = await Promise.all([
     loadImg('/pyth-logo.png'),
     d.profileImage ? loadImg('/api/pfp?u=' + encodeURIComponent(d.name)) : Promise.resolve(null),
-    ...Object.values(BADGES).map(b => loadImg(b.logo))
+    ...Object.keys(BADGES).map(n => loadImg(badgeLogo(n, d)))
   ]);
   const badgeImgs = {};
   Object.keys(BADGES).forEach((n, i) => { badgeImgs[n] = loaded[i]; });
@@ -262,8 +332,8 @@ async function generateScoreCardBlob(d) {
   ctx.fillText('COMMUNITY X SCORECARD', 148, 130);
 
   // Leaderboard rank pill (top-right)
-  const rank = rankMap.get(String(d.name || '').toLowerCase());
-  const pillText = rank ? 'LEADERBOARD #' + rank : 'VERIFIED SIGNAL';
+  const rank = d.official ? null : rankMap.get(String(d.name || '').toLowerCase());
+  const pillText = d.official ? 'OFFICIAL PYTH' : rank ? 'LEADERBOARD #' + rank : 'VERIFIED SIGNAL';
   ctx.font = '700 17px "JetBrains Mono", monospace';
   const pw = ctx.measureText(pillText).width + 40;
   roundRect(ctx, W - 78 - pw, 82, pw, 44, 22);
@@ -316,7 +386,7 @@ async function generateScoreCardBlob(d) {
   }
 
   const total = Number(d.total) || 0;
-  const tLabel = tier(total).toUpperCase() + ' TIER';
+  const tLabel = d.official ? 'OFFICIAL PYTH' : tier(total).toUpperCase() + ' TIER';
   ctx.font = '700 16px "JetBrains Mono", monospace';
   const tw = ctx.measureText(tLabel).width + 32;
   roundRect(ctx, tx, avY + 114, tw, 36, 18);
@@ -326,6 +396,9 @@ async function generateScoreCardBlob(d) {
   ctx.stroke();
   ctx.fillStyle = '#2ee8a5';
   ctx.fillText(tLabel, tx + 16, avY + 138);
+  if (d.official && badgeImgs['Official Pyth']) {
+    ctx.drawImage(badgeImgs['Official Pyth'], W - 78 - 136, avY + 4, 136, 136);
+  }
 
   // 4. Centerpiece: Pulse Score Ring + 4 Pillar Bars
   roundRect(ctx, 78, 386, W - 156, 336, 26);
@@ -397,14 +470,14 @@ async function generateScoreCardBlob(d) {
   const allTime = ins.pythScope === 'all';
   const stats = [
     [ins.pythPosts !== undefined ? fmt(ins.pythPosts) + (allTime && ins.pythComplete === false ? '+' : '') : '—', allTime ? 'ALL-TIME PYTH POSTS' : 'RECENT PYTH POSTS'],
-    [(contrib.impressions ?? ins.pythViews) !== null && (contrib.impressions ?? ins.pythViews) !== undefined ? fmt(contrib.impressions ?? ins.pythViews) : '—', allTime ? 'ALL-TIME IMPRESSIONS' : 'RECENT IMPRESSIONS'],
-    [contrib.successful !== undefined ? fmt(contrib.successful) : '—', 'SUCCESSFUL POSTS'],
+    [(contrib.impressions ?? ins.pythViews) !== null && (contrib.impressions ?? ins.pythViews) !== undefined ? fmt(contrib.impressions ?? ins.pythViews) : '—', ins.recentMetrics ? 'RECENT IMPRESSIONS' : allTime ? 'ALL-TIME IMPRESSIONS' : 'RECENT IMPRESSIONS'],
+    [contrib.successful !== undefined ? fmt(contrib.successful) : '—', ins.recentMetrics ? 'RECENT SUCCESSFUL' : 'SUCCESSFUL POSTS'],
     [fmt(d.followers), 'FOLLOWERS']
   ];
   const sw = (W - 156 - 42) / 4;
   stats.forEach(([val, lbl], i) => {
-    const sx = 78 + i * (sw + 14), sy = 744;
-    roundRect(ctx, sx, sy, sw, 104, 18);
+    const sx = 78 + i * (sw + 14), sy = 736;
+    roundRect(ctx, sx, sy, sw, 88, 18);
     ctx.fillStyle = 'rgba(19, 13, 36, 0.9)';
     ctx.fill();
     ctx.strokeStyle = i === 0 ? 'rgba(46, 232, 165, 0.35)' : 'rgba(196, 176, 255, 0.16)';
@@ -413,48 +486,82 @@ async function generateScoreCardBlob(d) {
 
     ctx.fillStyle = '#ffffff';
     ctx.font = '800 34px "Plus Jakarta Sans", sans-serif';
-    ctx.fillText(val, sx + 20, sy + 52);
+    ctx.fillText(val, sx + 20, sy + 43);
     ctx.fillStyle = '#c4b0ff';
     ctx.font = '600 13px "JetBrains Mono", monospace';
-    ctx.fillText(lbl, sx + 20, sy + 82);
+    ctx.fillText(lbl, sx + 20, sy + 69);
   });
 
-  // 5b. Earned badges row
+  // 5b. Earned badges row: up to six, highest tiers first
   {
-    const earnedSet = new Set(d.badges || []);
-    const earnedNames = Object.keys(BADGES).filter(n => earnedSet.has(n));
-    for (const n of earnedSet) if (!BADGES[n]) earnedNames.push(n);
-    const ry = 864, rh = 70;
+    const earnedNames = earnedBadges(d);
+    const ry = 836, rh = 100;
     roundRect(ctx, 78, ry, W - 156, rh, 18);
     ctx.fillStyle = 'rgba(19, 13, 36, 0.72)';
     ctx.fill();
-    ctx.strokeStyle = 'rgba(196, 176, 255, 0.14)';
+    ctx.strokeStyle = 'rgba(196, 176, 255, 0.18)';
     ctx.lineWidth = 1.5;
     ctx.stroke();
+    ctx.textBaseline = 'middle';
+    ctx.textAlign = 'left';
     ctx.fillStyle = '#c4b0ff';
     ctx.font = '700 14px "JetBrains Mono", monospace';
-    ctx.textBaseline = 'middle';
-    ctx.fillText('BADGES', 102, ry + rh / 2 + 1);
-    const labelW = ctx.measureText('BADGES').width;
-    ctx.beginPath(); ctx.moveTo(102 + labelW + 22, ry + 16); ctx.lineTo(102 + labelW + 22, ry + rh - 16);
+    ctx.fillText('BADGES', 96, ry + 38);
+    ctx.fillStyle = '#f7f5ff';
+    ctx.font = '700 20px "Plus Jakarta Sans", sans-serif';
+    ctx.fillText(earnedNames.length + ' of ' + badgeNamesFor(d).length, 96, ry + 63);
+    ctx.beginPath(); ctx.moveTo(190, ry + 18); ctx.lineTo(190, ry + rh - 18);
     ctx.strokeStyle = 'rgba(196, 176, 255, 0.18)'; ctx.stroke();
-    let bx2 = 102 + labelW + 46;
+
     if (!earnedNames.length) {
       ctx.fillStyle = 'rgba(247, 245, 255, 0.5)';
       ctx.font = '500 18px "Plus Jakarta Sans", sans-serif';
-      ctx.fillText('No badges yet', bx2, ry + rh / 2 + 1);
+      ctx.fillText('No badges yet', 214, ry + rh / 2);
     } else {
-      for (const n of earnedNames) {
+      const shown = earnedNames.slice(0, 6);
+      const more = earnedNames.length - shown.length;
+      const left = 200, right = W - 88 - (more ? 84 : 0);
+      const col = (right - left) / Math.max(shown.length, 4);
+      const offset = left;
+      shown.forEach((n, i) => {
+        const center = offset + col * i + col / 2;
         const img = badgeImgs[n];
-        const size = 54;
-        if (img) ctx.drawImage(img, bx2, ry + (rh - size) / 2, size, size);
-        bx2 += size + 12;
+        const size = 58;
+        if (img) ctx.drawImage(img, center - size / 2, ry + 5, size, size);
+        ctx.textAlign = 'center';
         ctx.fillStyle = '#f7f5ff';
-        ctx.font = '700 19px "Plus Jakarta Sans", sans-serif';
-        ctx.fillText(n, bx2, ry + rh / 2 + 1);
-        bx2 += ctx.measureText(n).width + 34;
+        let fontSize = 13;
+        ctx.font = '700 ' + fontSize + 'px "Plus Jakarta Sans", sans-serif';
+        const label = n === 'Spotlight' && d.badgeTiers && d.badgeTiers.Spotlight === 'Gold' ? 'Gold Spotlight' : n;
+        let lines = [label];
+        if (ctx.measureText(label).width > col - 8 && label.includes(' ')) {
+          const words = label.split(' ');
+          let best = 1, bestDiff = Infinity;
+          for (let j = 1; j < words.length; j++) {
+            const diff = Math.abs(ctx.measureText(words.slice(0, j).join(' ')).width - ctx.measureText(words.slice(j).join(' ')).width);
+            if (diff < bestDiff) { bestDiff = diff; best = j; }
+          }
+          lines = [words.slice(0, best).join(' '), words.slice(best).join(' ')];
+        }
+        while (fontSize > 9 && lines.some(l => ctx.measureText(l).width > col - 6)) {
+          fontSize--;
+          ctx.font = '700 ' + fontSize + 'px "Plus Jakarta Sans", sans-serif';
+        }
+        lines.forEach((l, j) => ctx.fillText(l, center, ry + (lines.length === 1 ? 79 : 72 + j * 15)));
+        ctx.textAlign = 'left';
+      });
+      if (more) {
+        ctx.textAlign = 'center';
+        ctx.fillStyle = '#2ee8a5';
+        ctx.font = '700 22px "Plus Jakarta Sans", sans-serif';
+        ctx.fillText('+' + more, right + 40, ry + 40);
+        ctx.fillStyle = '#c4b0ff';
+        ctx.font = '600 14px "Plus Jakarta Sans", sans-serif';
+        ctx.fillText('more', right + 40, ry + 63);
+        ctx.textAlign = 'left';
       }
     }
+    ctx.textAlign = 'left';
     ctx.textBaseline = 'alphabetic';
   }
 
@@ -485,9 +592,9 @@ function renderResult(d) {
   const displayName = hasDisplayName ? d.displayName.trim() : '@' + name;
   const total = Number(d.total) || 0;
   const pfpUrl = hiResPfp(d.profileImage);
-  const rank = rankMap.get(String(name).toLowerCase());
+  const rank = d.official ? null : rankMap.get(String(name).toLowerCase());
   const shareUrl = location.origin + '/?u=' + encodeURIComponent(name);
-  const shareText = '@' + name + ' scored ' + total + '/100 (' + tier(total) + ') on Pyth Pulse — check your Pyth community scorecard:';
+  const shareText = '@' + name + ' scored ' + total + '/100 (' + (d.official ? 'Official Pyth' : tier(total)) + ') on Pyth Pulse — check your Pyth community scorecard:';
 
   // ---- Result Hero Card (Real X Profile Picture Only!) ----
   const bgLayer = pfpUrl
@@ -557,7 +664,9 @@ function renderResult(d) {
             h('h2', { class: 'ph-display', text: displayName }),
             h('div', { class: 'ph-handle-line' },
               h('a', { class: 'ph-handle', href: 'https://x.com/' + encodeURIComponent(name), target: '_blank', rel: 'noopener', text: hasDisplayName ? '@' + name : 'x.com/' + name }),
-              h('span', { class: 'tier-badge', text: tier(total) }),
+              d.official
+                ? h('span', { class: 'tier-badge official-label' }, h('img', { src: '/badges/official-pyth.svg', alt: '', width: '22', height: '22' }), 'Official Pyth')
+                : h('span', { class: 'tier-badge', text: tier(total) }),
               rank ? h('span', { class: 'rank-badge', text: 'RANK #' + rank }) : null
             ),
             d.at ? h('div', { class: 'ph-checked', text: timeAgo(d.at) }) : null
@@ -571,7 +680,7 @@ function renderResult(d) {
           h('div', { class: 'ph-stat' }, h('b', { text: fmt(d.followers) }), h('span', { text: 'Followers' })),
           h('div', { class: 'ph-stat' }, h('b', { text: fmt(d.posts) }), h('span', { text: 'Total Posts' })),
           h('div', { class: 'ph-stat' }, h('b', { text: fmt(d.likes) }), h('span', { text: 'Avg Likes' })),
-          h('div', { class: 'ph-stat' }, h('b', { text: d.sorsaScore === null || d.sorsaScore === undefined ? '—' : Math.round(d.sorsaScore).toLocaleString('en-US') }), h('span', { text: 'Sorsa Score' }))
+          h('div', { class: 'ph-stat' }, h('b', { text: d.avgViews === null || d.avgViews === undefined ? '—' : fmt(d.avgViews) }), h('span', { text: 'Avg Views' }))
         )
       )
     )
@@ -597,30 +706,46 @@ function renderResult(d) {
   }
   const breakdownPanel = h('section', { class: 'panel' },
     h('div', { class: 'panel-head' }, h('h3', { text: 'Score Breakdown' }), h('small', { text: 'Weighted 0–100 pillars' })),
-    bars
+    bars,
+    h('p', { class: 'score-note', text: d.official ? 'Official Pyth accounts receive a Pulse score of 100. Every original post counts as a Pyth post.' : 'Your final Pulse score combines these pillars with your Pyth Contribution Score and applies a curve that rewards active Pyth contributors.' })
   );
 
   // ---- Badges & Tips Panel ----
   const earned = new Set(d.badges || []);
-  const badgeBox = h('div', { class: 'res-badges' });
-  for (const [bName, b] of Object.entries(BADGES)) {
-    const has = earned.has(bName);
-    badgeBox.append(h('div', { class: 'res-badge' + (has ? '' : ' locked') },
-      badgeEmblem(bName, has, 62),
+  const availableBadges = badgeNamesFor(d);
+  const orderedBadges = [...earnedBadges(d), ...availableBadges.filter(n => !earned.has(n))];
+  const badgeTile = bName => {
+    const b = BADGES[bName], has = earned.has(bName);
+    const tierName = has && ((d.badgeTiers && d.badgeTiers[bName]) || b.tier);
+    return h('div', { class: 'res-badge badge-tile' + (has ? '' : ' locked'), title: bName + ' — ' + b.desc + (has ? ' (Earned)' : ' (Locked)') },
+      badgeEmblem(bName, has, 52, d),
       h('span', { class: 'rb-text' },
-        h('span', { class: 'rb-title' }, h('b', { text: bName }), h('span', { class: 'rb-state ' + (has ? 'earned' : 'locked'), text: has ? 'Earned' : 'Locked' })),
+        h('b', { class: 'badge-name', text: bName }),
+        tierName ? h('span', { class: 'badge-tier tier-' + tierName.toLowerCase(), text: tierName }) : null,
         h('span', { class: 'rb-desc', text: b.desc }))
-    ));
-  }
+    );
+  };
+  const earnedList = orderedBadges.filter(n => earned.has(n));
+  const lockedList = orderedBadges.filter(n => !earned.has(n));
   const tipsEl = (d.tips && d.tips.length)
     ? h('ul', { class: 'tips-list' }, d.tips.map(t => h('li', { text: t })))
     : null;
-  const badgesPanel = h('section', { class: 'panel' },
-    h('div', { class: 'panel-head' }, h('h3', { text: 'Badges & Growth Tips' }), h('small', { text: earned.size + ' of ' + Object.keys(BADGES).length + ' earned' })),
-    badgeBox,
-    tipsEl
+  const badgesPanel = h('section', { class: 'panel wide badges-panel' },
+    h('div', { class: 'panel-head' }, h('h3', { text: 'Badges' }), h('small', { text: earnedList.length + ' of ' + availableBadges.length + ' earned' })),
+    earnedList.length ? h('div', { class: 'res-badges badge-grid' }, earnedList.map(badgeTile)) : h('p', { class: 'score-note', text: 'No badges earned yet.' }),
+    lockedList.length ? h('div', { class: 'locked-badges' },
+      h('div', { class: 'locked-heading', text: 'Locked · ' + lockedList.length }),
+      h('div', { class: 'res-badges badge-grid' }, lockedList.map(badgeTile))) : null
   );
+  const tipsPanel = tipsEl ? h('section', { class: 'panel' },
+    h('div', { class: 'panel-head' }, h('h3', { text: 'Growth Tips' })),
+    tipsEl) : h('section', { class: 'panel' },
+      h('div', { class: 'panel-head' }, h('h3', { text: d.official ? 'Official Pyth' : 'Badge Progress' })),
+      d.official ? h('div', { class: 'official-summary' }, badgeEmblem('Official Pyth', true, 88, d),
+        h('p', { class: 'score-note', text: 'This official account is shown separately and is not ranked against community members.' })) :
+      h('p', { class: 'score-note', text: earnedList.length + ' of ' + availableBadges.length + ' badges earned. See all badges below.' }));
 
+  // ---- Pyth Contribution Insights ----
   // ---- Pyth Contribution Insights ----
   const ins = d.insights;
   let insightsPanel;
@@ -631,18 +756,18 @@ function renderResult(d) {
     const scopeNote = allTime
       ? (capped ? 'All-time Pyth posts (newest ' + fmt(ins.pythPosts) + '+ found)' : 'All-time Pyth posts')
       : 'Recent posts only';
-    const shareNote = allTime
-      ? (ins.pythShare || 0) + '% of ' + fmt(ins.totalPosts || c.sampleSize) + ' profile posts'
-      : (ins.pythShare || 0) + '% of ' + fmt(ins.sampleSize) + ' recent posts';
+    const shareNote = d.official
+      ? '100% · official Pyth posts'
+      : (ins.pythShare || 0) + '% of ' + fmt(ins.recentShareCount ?? ins.sampleSize) + ' recent own posts';
     const boxes = [
-      c.score !== undefined ? h('div', { class: 'ins-box is-hero' }, h('b', { text: String(c.score) }), h('span', { text: 'Pyth Contribution' }), h('small', { text: 'Leaderboard ranking score' })) : null,
+      c.score !== undefined ? h('div', { class: 'ins-box is-hero' }, h('b', { text: String(c.score) }), h('span', { text: 'Pyth Contribution' }), h('small', { text: d.official ? 'Official · not ranked' : 'Leaderboard ranking score' })) : null,
       h('div', { class: 'ins-box' }, h('b', { text: fmt(ins.pythPosts) + (capped ? '+' : '') }), h('span', { text: allTime ? 'All-time Pyth Posts' : 'Recent Pyth Posts' }), h('small', { text: shareNote }),
         (capped || !allTime) && !ins.pythLimitReached
           ? h('small', { class: 'count-pending', role: 'status', text: 'Still counting older posts — check back in a few minutes' })
           : d.updating ? h('small', { class: 'count-pending', role: 'status', text: 'Updating — showing the previous result for now' }) : null),
-      h('div', { class: 'ins-box' }, h('b', { text: (c.impressions ?? ins.pythViews) !== null && (c.impressions ?? ins.pythViews) !== undefined ? fmt(c.impressions ?? ins.pythViews) : '—' }), h('span', { text: allTime ? 'All-time Pyth Impressions' : 'Recent Pyth Impressions' }), h('small', { text: allTime ? 'Total views on all Pyth posts' : 'Total views on recent Pyth posts' })),
-      h('div', { class: 'ins-box' }, h('b', { text: c.successful !== undefined ? fmt(c.successful) : '—' }), h('span', { text: 'Successful Posts' }), h('small', { text: allTime ? 'Breakout posts among all Pyth posts' : 'Breakout Pyth tweets (recent)' })),
-      h('div', { class: 'ins-box' }, h('b', { text: ins.avgViews !== null && ins.avgViews !== undefined ? fmt(ins.avgViews) : '—' }), h('span', { text: 'Avg Views / Post' }), h('small', { text: 'Across sampled posts' }))
+      h('div', { class: 'ins-box' }, h('b', { text: (c.impressions ?? ins.pythViews) !== null && (c.impressions ?? ins.pythViews) !== undefined ? fmt(c.impressions ?? ins.pythViews) : '—' }), h('span', { text: allTime && !ins.recentMetrics ? 'All-time Pyth Impressions' : 'Recent Pyth Impressions' }), h('small', { text: allTime && !ins.recentMetrics ? 'Total views on all Pyth posts' : 'Total views on recent Pyth posts' })),
+      h('div', { class: 'ins-box' }, h('b', { text: c.successful !== undefined ? fmt(c.successful) : '—' }), h('span', { text: 'Successful Posts' }), h('small', { text: allTime && !ins.recentMetrics ? 'Breakout posts among all Pyth posts' : 'Breakout Pyth tweets (recent)' })),
+      h('div', { class: 'ins-box' }, h('b', { text: ins.avgViews !== null && ins.avgViews !== undefined ? fmt(ins.avgViews) : '—' }), h('span', { text: 'Avg Views / Post' }), h('small', { text: 'Across recent own posts' }))
     ];
     const tags = Array.isArray(ins.topics) && ins.topics.length
       ? h('div', { class: 'tag-row' }, ins.topics.slice(0, 10).map(t => h('span', { class: 'tag-chip', text: t.tag + ' ×' + t.count })))
@@ -650,7 +775,7 @@ function renderResult(d) {
     insightsPanel = h('section', { class: 'panel wide' },
       h('div', { class: 'panel-head' },
         h('h3', { text: 'Pyth Contribution Insights' }),
-        h('small', { text: scopeNote + (allTime && ins.pythFirstAt && ins.pythLastAt ? ' · ' + fmtDate(ins.pythFirstAt) + ' – ' + fmtDate(ins.pythLastAt) : (!allTime && ins.firstPostAt && ins.lastPostAt ? ' · ' + fmtDate(ins.firstPostAt) + ' – ' + fmtDate(ins.lastPostAt) : '')) })
+        h('small', { text: (d.official ? 'Official Pyth account' : scopeNote) + (d.official ? ' · based on profile post count' : allTime && ins.pythFirstAt && ins.pythLastAt ? ' · ' + fmtDate(ins.pythFirstAt) + ' – ' + fmtDate(ins.pythLastAt) : (!allTime && ins.firstPostAt && ins.lastPostAt ? ' · ' + fmtDate(ins.firstPostAt) + ' – ' + fmtDate(ins.lastPostAt) : '')) })
       ),
       h('div', { class: 'ins-grid' }, boxes),
       tags
@@ -690,7 +815,7 @@ function renderResult(d) {
     pythPostsPanel = h('section', { class: 'panel wide compact-posts' },
       h('div', { class: 'panel-head' },
         h('h3', { text: 'Best Pyth Posts' }),
-        h('small', { text: tp.length ? 'Top ' + tp.length + ' by views · ' + (ins.pythScope === 'all' ? 'from all-time Pyth posts' : 'from recent posts') + ' · tap a row to open it on X' : 'No Pyth posts found' })
+        h('small', { text: tp.length ? 'Top ' + tp.length + ' by views · ' + (ins.pythScope === 'all' && !ins.recentMetrics ? 'from all-time Pyth posts' : 'from recent posts') + ' · tap a row to open it on X' : 'No Pyth posts found' })
       ),
       tp.length ? h('div', { class: 'post-list' }, tp.map((p, i) => postRow(p, i, 'Post'))) : h('p', { class: 'empty-note', text: ins.pythScope === 'all' ? 'No Pyth-related posts were found on this profile.' : 'No Pyth-related posts were found in the recent posts.' })
     );
@@ -711,6 +836,9 @@ function renderResult(d) {
     h('div', { class: 'panel-head' }, h('h3', { text: 'Score History' }), h('small', { text: 'Up to 14 recorded days' })),
     chart(d.history)
   );
+
+  breakdownPanel.classList.add('wide');
+  if (tipsEl) badgesPanel.append(h('div', { class: 'badge-tips' }, h('h4', { text: 'Growth Tips' }), tipsEl));
 
   $('#resultInner').replaceChildren(
     hero,
@@ -772,31 +900,33 @@ async function loadBoard() {
       board.replaceChildren(h('div', { class: 'lb-empty', text: 'No accounts checked yet. Search an X handle above to claim #1.' }));
       return;
     }
-    if (stat) stat.textContent = rows.length + (rows.length === 1 ? ' account' : ' accounts');
+    const communityRows = rows.filter(u => !u.official);
+    if (stat) stat.textContent = communityRows.length + (communityRows.length === 1 ? ' community account' : ' community accounts');
     board.replaceChildren();
     let pendingHeader = false;
-    rows.forEach((u, i) => {
+    [...rows.filter(u => u.official), ...communityRows].forEach(u => {
+      const i = communityRows.indexOf(u);
       const has = u.contribution !== null && u.contribution !== undefined;
-      if (has) rankMap.set(String(u.name).toLowerCase(), i + 1);
-      if (!has && !pendingHeader) {
+      if (has && !u.official) rankMap.set(String(u.name).toLowerCase(), i + 1);
+      if (!has && !u.official && !pendingHeader) {
         pendingHeader = true;
         board.append(h('div', { class: 'lb-pending', text: 'Waiting for refresh: these accounts were checked before Pyth contribution stats were added and will rank after their next 24h refresh.' }));
       }
-      const cls = !has ? 'mn' : i === 0 ? 'm1' : i === 1 ? 'm2' : i === 2 ? 'm3' : 'mn';
+      const cls = u.official ? 'mn' : !has ? 'mn' : i === 0 ? 'm1' : i === 1 ? 'm2' : i === 2 ? 'm3' : 'mn';
       const cell = (v, label) => h('span', { class: 'lb-num' + (has ? '' : ' na') }, h('span', { class: 'lb-lbl', text: label }), has ? fmt(v) : '—');
       board.append(h('button', {
-        class: 'lb-row' + (has ? '' : ' is-pending'), type: 'button', role: 'row',
+        class: 'lb-row' + (u.official ? ' is-official' : '') + (has ? '' : ' is-pending'), type: 'button', role: 'row',
         'aria-label': 'View scorecard for @' + u.name,
         onclick: () => check(u.name)
       },
-        h('span', { class: 'rank' }, h('span', { class: 'medal ' + cls, text: has ? String(i + 1) : '–' })),
+        h('span', { class: 'rank' }, u.official ? h('span', { class: 'official-rank' }, h('img', { src: '/badges/official-pyth.svg', alt: '', width: '28', height: '28' }), h('span', { text: 'Official' })) : h('span', { class: 'medal ' + cls, text: has ? String(i + 1) : '–' })),
         h('span', { class: 'lb-user' },
           h('span', { class: 'lb-av', 'aria-hidden': 'true', text: initials(u.name) }),
           h('span', { class: 'lb-name' }, '@' + u.name, h('small', { class: 'lb-pulse', text: 'Pulse ' + u.total }))
         ),
         h('span', { class: 'lb-metrics' },
           cell(u.pythPosts, u.scope === 'all' ? 'All-time Pyth' : 'Recent Pyth'),
-          cell(u.impressions, 'Impressions'),
+          cell(u.impressions, u.official ? 'Recent Views' : 'Impressions'),
           cell(u.successful, 'Successful')
         ),
         h('span', { class: 'lb-score' + (has ? '' : ' na') }, has ? String(u.contribution) : '—')
@@ -808,6 +938,18 @@ async function loadBoard() {
 }
 $('#lbRefresh')?.addEventListener('click', () => { loadBoard(); toast('Leaderboard refreshed'); });
 
+
+// ---- Badge collection on the homepage ----
+const showcase = $('.badge-showcase');
+if (showcase) {
+  showcase.replaceChildren(...Object.keys(BADGES).sort((a, b) => {
+    const order = ['Bronze Pyth', 'Silver Pyth', 'Gold Pyth'];
+    const badgeOrder = n => order.includes(n) ? 10 + order.indexOf(n) : (BADGES[n].official ? 100 : 20 + Object.keys(BADGES).indexOf(n));
+    return badgeOrder(a) - badgeOrder(b);
+  }).map(n => h('div', { class: 'bs-card' },
+    h('div', { class: 'bs-emblem' }, h('img', { src: BADGES[n].logo, alt: '', width: '112', height: '112', loading: 'lazy' })),
+    h('div', {}, h('h3', { text: n }), h('p', { text: BADGES[n].desc })))));
+}
 
 // ---- In-page navigation (nav links, mobile menu, footer, CTA) ----
 // Handled explicitly so hash changes never re-trigger the ?u= result flow.

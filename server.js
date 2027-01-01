@@ -1,24 +1,199 @@
 // Pyth Pulse: Node 20+, no packages. Run: node --env-file=.env server.js
 const http = require('http'), fs = require('fs'), path = require('path');
-const { SORSA_API_KEY, WEIR_API_KEY, GROQ_API_KEY, PORT = 3000, GROQ_MODEL = 'openai/gpt-oss-20b' } = process.env;
+const { WEIR_API_KEY, GROQ_API_KEY, PORT = 3000, GROQ_MODEL = 'openai/gpt-oss-20b' } = process.env;
 const WEIR_BASE = process.env.WEIR_BASE || 'https://api.weirapp.io'; // override only for local mock tests
-const SORSA_BASE = process.env.SORSA_BASE || 'https://api.sorsa.io/v3';
 const DB = 'data.json', DAY = 864e5;
 const db = fs.existsSync(DB) ? JSON.parse(fs.readFileSync(DB)) : {};
 const clamp = n => Math.max(0, Math.min(100, Math.round(Number(n) || 0)));
 
-async function sorsa(path, body) {
-  const r = await fetch(SORSA_BASE + path, {
-    method: body ? 'POST' : 'GET',
-    headers: { ApiKey: SORSA_API_KEY, 'Content-Type': 'application/json' },
-    body: body && JSON.stringify(body)
-  });
-  if (!r.ok) {
-    if (r.status === 404) throw new Error('X account not found. Please check the username and try again.');
-    if (r.status === 402 || r.status === 403 || r.status === 429) throw new Error('X lookup service is temporarily out of credits or rate-limited. Please try again later.');
-    throw new Error('Could not reach the X lookup service right now (' + r.status + '). Please try again.');
+// Official Pyth accounts are scored separately and do not compete for community ranks.
+const OFFICIAL_PYTH = new Set(['pythnetwork']);
+const isOfficial = name => OFFICIAL_PYTH.has(String(name || '').toLowerCase());
+
+// Reach (20% of Pulse): half followers and half average views on the account's own recent posts.
+// Both use a log scale: followers 10 -> 0, 50,000 -> 100; average views 10 -> 0, 10,000 -> 100.
+const PULSE_WEIGHTS = { 'Content quality': 35, 'Engagement': 25, 'Reach': 20, 'Pyth loyalty': 20 };
+const bound = x => Math.max(0, Math.min(100, Number(x) || 0));
+function logScale(value, max) {
+  const v = Number(value) || 0;
+  if (v <= 10) return 0;
+  return bound(Math.log10(v / 10) / Math.log10(max / 10) * 100);
+}
+function reachScore(followers, avgViews) {
+  return clamp(0.5 * logScale(followers, 50000) + 0.5 * logScale(avgViews, 10000));
+}
+function pulseTotal(parts) {
+  const have = Object.keys(PULSE_WEIGHTS).filter(k => parts[k] !== null && parts[k] !== undefined);
+  return clamp(have.reduce((a, k) => a + parts[k] * PULSE_WEIGHTS[k], 0) / have.reduce((a, k) => a + PULSE_WEIGHTS[k], 0));
+}
+// Absolute Pyth post count: 50 posts = 80, 200 or more = 100.
+function volumeScore(count) {
+  const n = Math.max(0, Number(count) || 0);
+  if (!n) return 0;
+  if (n >= 200) return 100;
+  if (n <= 50) return 80 * Math.pow(Math.log1p(n) / Math.log1p(50), 0.8);
+  return 80 + 20 * Math.log(n / 50) / Math.log(4);
+}
+// Softly compress the top end so community scores stay distinct from the official account.
+function communityTop(x) {
+  x = bound(x);
+  return x <= 78 ? x : 78 + (x - 78) * 0.65;
+}
+function contributionValues(count, impressions, successful) {
+  if (!count) return { score: 0, parts: { share: 0, impressions: 0, successful: 0 } };
+  const volume = volumeScore(count);
+  const imp = bound(100 * Math.log1p(Math.max(0, Number(impressions) || 0)) / Math.log1p(20000));
+  const suc = bound(100 * Math.sqrt(Math.max(0, Number(successful) || 0) / 10));
+  const raw = volume * 0.40 + imp * 0.35 + suc * 0.25;
+  // A gentle curve helps smaller active contributors.
+  const curved = 100 * Math.pow(raw / 100, 0.85);
+  return {
+    score: clamp(communityTop(curved)),
+    parts: { share: Math.round(volume), impressions: Math.round(imp), successful: Math.round(suc) }
+  };
+}
+function isOwnPost(t, names) {
+  const author = t.user && (t.user.username || t.user.screen_name);
+  const allowed = names.filter(Boolean).map(n => String(n).toLowerCase());
+  return !t.retweeted_status && !/^RT @/.test(t.full_text || '') && (!author || allowed.includes(String(author).toLowerCase()));
+}
+function ownRecentAverage(posts, names) {
+  const views = posts.filter(t => isOwnPost(t, names)).map(reachOf).filter(v => v !== null);
+  return views.length ? views.reduce((a, v) => a + v, 0) / views.length : null;
+}
+
+function pythStats(posts) {
+  const dates = posts.map(postDate).filter(Boolean).sort();
+  return {
+    maxViews: posts.reduce((m, t) => Math.max(m, reachOf(t) || 0), 0),
+    months: [...new Set(dates.map(d => d.slice(0, 7)))].sort(),
+    first: dates[0] || null
+  };
+}
+
+// Recalculate all final scores and badges from saved raw inputs (safe to repeat).
+function finalizeScore(e) {
+  const ins = e.insights || {};
+  const c = ins.contribution || {};
+  const raw = e.scoring || {};
+  const official = isOfficial(e.name);
+  const count = Number(c.pythPosts ?? ins.pythPosts ?? 0) || 0;
+  const recentShare = bound((Number(raw.recentShare) || 0) * 100) / 100;
+  const volume = volumeScore(count);
+  const loyalty = official ? 100 : count ? clamp(volume + (100 - volume) * 0.4 * Math.sqrt(recentShare)) : 0;
+  const quality = raw.quality === null || raw.quality === undefined ? null : clamp(100 * Math.pow(bound(raw.quality) / 100, 0.8));
+  const engagement = clamp(100 * Math.pow(bound(raw.engagement) / 100, 0.65));
+  e.parts = {
+    'Content quality': quality,
+    'Engagement': engagement,
+    'Reach': reachScore(e.followers, e.avgViews),
+    'Pyth loyalty': loyalty
+  };
+  if (ins.contribution) {
+    Object.assign(c, contributionValues(count, c.impressions, c.successful));
+    if (official) {
+      c.score = 100;
+      c.parts = { share: 100, impressions: 100, successful: 100 };
+    }
   }
-  return r.json();
+  const base = pulseTotal(e.parts);
+  let total;
+  if (official) total = 100;
+  else {
+    const contributionScore = ins.contribution ? c.score : 0;
+    const lifted = 100 * Math.pow(bound(base) / 100, 0.75);
+    const combined = communityTop(Math.max(lifted * 0.65 + contributionScore * 0.35, contributionScore));
+    const low = Math.min(28, 12 + base * 0.2);
+    const activity = count ? Math.min(1, Math.pow(count / 8, 0.8)) : 0;
+    total = clamp(low + (combined - low) * activity);
+  }
+  e.total = total;
+  e.official = official;
+  e.scoringVersion = 2;
+  if (e.insights) {
+    ins.pythShare = official ? 100 : Math.round(recentShare * 1000) / 10;
+    ins.recentShareCount = raw.recentCount ?? ins.recentShareCount ?? ins.sampleSize ?? 0;
+  }
+
+  const stats = ins.badgeStats || {};
+  const first = stats.first || ins.pythFirstAt || null;
+  const yearAgo = new Date();
+  yearAgo.setUTCFullYear(yearAgo.getUTCFullYear() - 1);
+  const impressions = Number(c.impressions) || 0;
+  const badges = [];
+  const add = (name, yes) => { if (yes) badges.push(name); };
+  add('Official Pyth', official);
+  if (count > 0 || official) {
+    add('Gold Pyth', count >= 200);
+    add('Silver Pyth', count >= 100);
+    add('Bronze Pyth', count >= 25);
+    add('Viral', (stats.maxViews || 0) >= 10000);
+    add('Spotlight', impressions >= 10000);
+    add('Hit Maker', (c.successful || 0) >= 10);
+    add('Pyth OG', !!first && Date.parse(first) <= yearAgo.getTime());
+    add('Consistent', (stats.months || []).length >= 6);
+    add('Wide Reach', e.parts.Reach >= 60);
+    add('Educator', quality !== null && quality >= 70 && e.qualityBasis === 'pyth');
+    add('Pyth Loyalist', loyalty >= 70);
+    add('Conversation Starter', engagement >= 70);
+  }
+  e.badges = badges;
+  e.badgeTiers = impressions >= 50000 ? { Spotlight: 'Gold' } : impressions >= 10000 ? { Spotlight: 'Silver' } : {};
+  if (Array.isArray(e.history) && e.history.length) {
+    e.history = e.history.map(h => ({ ...h }));
+    e.history[e.history.length - 1].total = total;
+  }
+  return e;
+}
+
+// Upgrade saved results from the previous scoring without losing history or paying for extra lookups.
+function migrateEntry(e) {
+  if (!e || typeof e !== 'object' || !e.parts) return e;
+  if (e.scoringVersion === 2 && !('sorsaScore' in e)) return e;
+  const next = structuredClone(e);
+  const key = String(e.name || '').toLowerCase();
+  const archive = typeof archives !== 'undefined' ? archives.get(key) : null;
+  let avg = e.avgViews;
+  if (avg === undefined || avg === null) {
+    if (archive && Array.isArray(archive.posts) && archive.posts.length && !isOfficial(e.name)) {
+      const recent = [...archive.posts].sort((x, y) => (Date.parse(y.created_at || '') || 0) - (Date.parse(x.created_at || '') || 0)).slice(0, 20);
+      avg = ownRecentAverage(recent, [e.name]);
+    }
+    if (avg === undefined || avg === null) avg = e.insights && e.insights.avgViews != null ? e.insights.avgViews : null;
+  }
+  delete next.sorsaScore;
+  next.avgViews = avg === null || avg === undefined ? null : Math.round(avg);
+  next.scoring = {
+    quality: e.parts['Content quality'] ?? null,
+    engagement: e.parts['Engagement'] ?? 0,
+    recentShare: bound(e.parts['Pyth loyalty']) / 100,
+    recentCount: e.insights?.sampleSize || 0
+  };
+  if (next.insights) {
+    next.insights.avgViews = next.avgViews;
+    const top = next.insights.topPyth || [];
+    const fallback = top.map(t => ({ view_count: t.views, created_at: t.createdAt }));
+    next.insights.badgeStats = pythStats(archive && Array.isArray(archive.posts) && !isOfficial(e.name) ? archive.posts : fallback);
+    if (!next.insights.badgeStats.first) next.insights.badgeStats.first = next.insights.pythFirstAt || null;
+  }
+  if (isOfficial(e.name)) {
+    const count = Math.max(Number(next.posts) || 0, 0);
+    if (next.insights) {
+      next.insights.pythPosts = count;
+      next.insights.pythScope = 'all';
+      next.insights.pythComplete = true;
+      delete next.insights.pythLimitReached;
+      next.insights.recentMetrics = true;
+      if (next.insights.contribution) {
+        next.insights.contribution.pythPosts = count;
+        next.insights.contribution.scope = 'all';
+        next.insights.contribution.complete = true;
+      }
+    }
+    // Fetch a fresh official profile on the next check; official checks never run a search.
+    next.refreshAt = 1;
+  }
+  return finalizeScore(next);
 }
 
 async function judge(texts) {
@@ -107,7 +282,7 @@ async function analyseNow(name) {
   } catch (e) {
     if (!old) throw e;
     // Keep the earlier result if the refresh itself cannot load the profile.
-    if (WEIR_API_KEY && !/not found/i.test(e.message)) {
+    if (WEIR_API_KEY && !isOfficial(name) && !/not found/i.test(e.message)) {
       const st = createSearch(name, old, []);
       searchPublish(st);
       enqueueSearch(st);
@@ -119,51 +294,76 @@ async function analyseNow(name) {
     saveDb();
     return kept;
   }
-  const { user, timeline, score } = base;
+  const { user, timeline } = base;
   const posts = (timeline.tweets || []).filter(t => !t.retweeted_status);
   const n = posts.length || 1;
   const likes = posts.reduce((a, t) => a + (t.likes_count || 0), 0) / n;
   const rate = posts.reduce((a, t) => a + ((t.likes_count || 0) + (t.reply_count || 0) + (t.retweet_count || 0)) / Math.max(t.view_count || 0, 1), 0) / n;
   const pyth = posts.filter(t => /\bpyth/i.test(t.full_text || '')).length / n;
   // Pyth Content Quality: rate the account's Pyth-related posts; fall back to all recent posts if there are none.
-  const pythOnly = posts.filter(t => /\bpyth/i.test(t.full_text || ''));
+  const isOfficialAccount = isOfficial(name) || isOfficial(user.username);
+  const ownRecent = posts.filter(t => isOwnPost(t, [name, user.username]));
+  const pythOnly = isOfficialAccount ? ownRecent : ownRecent.filter(t => /\bpyth/i.test(t.full_text || ''));
   const qualityBasis = pythOnly.length ? 'pyth' : 'all';
-  const ai = posts.length ? await judge((pythOnly.length ? pythOnly : posts).map(t => t.full_text || '')) : null;
-  const sorsaScore = typeof score?.score === 'number' ? score.score : null;
+  const qualityPosts = pythOnly.length ? pythOnly : ownRecent;
+  const ai = qualityPosts.length ? await judge(qualityPosts.map(t => t.full_text || '')) : null;
+  // Weir's replies timeline can include other people's posts; reach uses only this account's own posts.
+  const averageViews = ownRecentAverage(posts, [name, user.username]);
+  const ownPosts = posts.filter(t => isOwnPost(t, [name, user.username]));
+  const official = isOfficial(name) || isOfficial(user.username);
 
   // Scoring formula: change the weights to suit your community
   const parts = {
     'Content quality': ai ? clamp(ai.quality) : null,
     'Engagement': clamp(rate * 2000),
-    'Sorsa strength': sorsaScore === null ? null : clamp(Math.log10(sorsaScore + 1) * 30),
+    'Reach': reachScore(user.followers_count, averageViews),
     'Pyth loyalty': clamp(pyth * 100)
   };
-  const weight = { 'Content quality': 35, 'Engagement': 25, 'Sorsa strength': 20, 'Pyth loyalty': 20 };
-  const have = Object.keys(parts).filter(k => parts[k] !== null);
-  const total = clamp(have.reduce((a, k) => a + parts[k] * weight[k], 0) / have.reduce((a, k) => a + weight[k], 0));
+  const total = pulseTotal(parts);
   const badges = [];
-  if (parts['Content quality'] >= 75) badges.push('Educator');
-  if (pyth >= 0.4) badges.push('Pyth Loyalist');
-  if (parts.Engagement >= 70) badges.push('Conversation Starter');
 
   const today = new Date().toISOString().slice(0, 10);
   const history = [...(old?.history || []).filter(h => h.date !== today), { date: today, total }].slice(-14);
   const entry = {
     at: Date.now(), name: user.username || name, displayName: user.name || user.display_name || (old && old.displayName) || null,
-    // Profile picture from the same /info response (no extra Sorsa calls), used for the Pyth Warrior avatar
+    // Profile picture from the Weir profile response (no extra calls)
     profileImage: safeProfileImage(user.profile_image_url || user.profile_image_url_https || (old && old.profileImage) || ''), followers: user.followers_count || 0,
-    posts: user.tweets_count || 0, likes: Math.round(likes), sorsaScore, parts, total, badges, history, qualityBasis,
+    posts: user.tweets_count || 0, likes: Math.round(likes), avgViews: averageViews === null ? null : Math.round(averageViews), parts, total, badges, history, qualityBasis,
+    scoring: { quality: parts['Content quality'], engagement: parts.Engagement, recentShare: ownPosts.length ? pythOnly.length / ownPosts.length : 0, recentCount: ownPosts.length },
     tips: ai && Array.isArray(ai.tips) ? ai.tips.slice(0, 3) : [],
     top: [...posts].sort((a, b) => (b.likes_count || 0) - (a.likes_count || 0)).slice(0, 3)
       .map(t => ({ text: t.full_text, likes: t.likes_count || 0, ...postInfo(t) })),
-    // Extra community stats computed from the same timeline response (no extra Sorsa calls)
-    insights: buildInsights(posts)
+    // Extra community stats computed from the same timeline response (no extra calls)
+    insights: { ...buildInsights(posts), avgViews: averageViews === null ? null : Math.round(averageViews) }
   };
+  if (official) {
+    // Official accounts need no history search: use the profile's post count.
+    const ins = buildInsights(ownPosts, true);
+    const count = Math.max(Number(user.tweets_count) || 0, ownPosts.length);
+    ins.avgViews = entry.avgViews;
+    ins.pythPosts = count;
+    ins.pythScope = 'all';
+    ins.pythComplete = true;
+    ins.recentMetrics = true;
+    ins.searchPages = 0;
+    ins.totalPosts = count;
+    ins.pythFirstAt = ins.firstPostAt;
+    ins.pythLastAt = ins.lastPostAt;
+    ins.badgeStats = pythStats(ownPosts);
+    ins.contribution.pythPosts = count;
+    ins.contribution.scope = 'all';
+    ins.contribution.complete = true;
+    entry.insights = ins;
+    entry.top = [...ownPosts].sort((x, y) => (y.likes_count || 0) - (x.likes_count || 0)).slice(0, 3)
+      .map(t => ({ text: t.full_text, likes: t.likes_count || 0, ...postInfo(t) }));
+    return storeResult(key, finalizeScore(entry), false);
+  }
+  entry.insights.badgeStats = pythStats(ownPosts.filter(t => PYTH_RE.test(t.full_text || '')));
   if (!WEIR_API_KEY) {
     entry.insights.pythScope = 'recent';
     entry.insights.searchPages = 0;
     if (entry.insights.contribution) entry.insights.contribution.scope = 'recent';
-    return storeResult(key, entry, false);
+    return storeResult(key, finalizeScore(entry), false);
   }
   const st = createSearch(name, entry, posts);
   await runSearchPages(st, false);
@@ -171,10 +371,9 @@ async function analyseNow(name) {
 }
 
 
-// ---- Profile + recent posts: Sorsa first (3 credits), Weir if Sorsa fails or is out of credits ----
+// ---- Profile + recent posts: Weir only ----
 // Weir profile: GET /v1/x/users/{u} (3 credits). Recent posts+replies: GET /v1/x/users/{u}/replies (1 + 2 + 1/post).
-// Sorsa strength score only exists on Sorsa; when unavailable it is null and the other pillars are reweighted.
-function weirToSorsaPost(p) {
+function weirToPost(p) {
   return {
     id_str: String(p.id), full_text: p.text || '',
     likes_count: num(p.likeCount), retweet_count: num(p.retweetCount), reply_count: num(p.replyCount), quote_count: num(p.quoteCount),
@@ -212,19 +411,7 @@ function parseRetryAfter(value) {
   return Number.isFinite(date) ? Math.max(0, Math.ceil((date - Date.now()) / 1000)) : 0;
 }
 async function loadProfile(name) {
-  let sorsaErr = null;
-  if (SORSA_API_KEY) {
-    try {
-      const user = await sorsa('/info?username=' + name);
-      const timeline = await sorsa('/user-tweets', { username: name });
-      const score = await sorsa('/score?username=' + name).catch(() => null);
-      return { user, timeline, score, source: 'sorsa' };
-    } catch (e) {
-      sorsaErr = e;
-      if (/not found/i.test(e.message)) throw e;
-    }
-  }
-  if (!WEIR_API_KEY) throw sorsaErr || new Error('X lookup service is not configured.');
+  if (!WEIR_API_KEY) throw new Error('X lookup service is not configured.');
   try {
     const prof = await weir('/v1/x/users/' + encodeURIComponent(name));
     const tl = await weir('/v1/x/users/' + encodeURIComponent(name) + '/replies?limit=20');
@@ -233,7 +420,7 @@ async function loadProfile(name) {
       username: u.username || name, name: u.name || null, followers_count: u.followersCount || 0,
       tweets_count: u.statusesCount || 0, profile_image_url: u.profileImageUrl || '', created_at: u.createdAt || null
     };
-    return { user, timeline: { tweets: (tl.data || []).map(weirToSorsaPost) }, score: null, source: 'weir', weirCharged: (prof.__charged || 0) + (tl.__charged || 0) };
+    return { user, timeline: { tweets: (tl.data || []).map(weirToPost) }, source: 'weir', weirCharged: (prof.__charged || 0) + (tl.__charged || 0) };
   } catch (e) {
     if (e.status === 404) throw new Error('X account not found. Please check the username and try again.');
     throw new Error('X lookup service is temporarily out of credits or rate-limited. Please try again later.');
@@ -315,7 +502,7 @@ async function searchPage(st, background) {
     try {
       const res = await weir('/v1/x/search', body);
       for (const p of res.data || []) {
-        const t = weirToSorsaPost(p);
+        const t = weirToPost(p);
         const id = t.id_str;
         if (!id) continue;
         const author = t.user && t.user.username;
@@ -440,6 +627,7 @@ function publishSearch(st, stopped = false) {
   }
   const entry = structuredClone(st.candidate);
   applyAllTimePyth(entry, st.timeline, st.tweetsCount, st);
+  finalizeScore(entry);
   if (st.done) entry.at = Date.now();
   const pending = !st.done && !stopped;
   const result = storeResult(st.key, entry, pending);
@@ -503,9 +691,9 @@ function byReach(a, b) {
   return interactions(b) - interactions(a);
 }
 const packPost = t => ({ text: t.full_text || '', likes: num(t.likes_count), ...postInfo(t) });
-function buildInsights(posts) {
+function buildInsights(posts, official = false) {
   const n = posts.length;
-  const pythPosts = posts.filter(t => PYTH_RE.test(t.full_text || ''));
+  const pythPosts = official ? posts : posts.filter(t => PYTH_RE.test(t.full_text || ''));
   const withViews = posts.filter(t => reachOf(t) !== null);
   const dates = posts.map(postDate).filter(Boolean).map(d => Date.parse(d)).sort((a, b) => a - b);
   const spanDays = dates.length >= 2 ? (dates[dates.length - 1] - dates[0]) / DAY : null;
@@ -541,8 +729,8 @@ function buildInsights(posts) {
 // Pyth Contribution Score (0-100), used to rank the leaderboard.
 // Successful Pyth post: a Pyth-related post with >= 1,000 views, or with views >= 2x the
 // account's median views across all analysed posts.
-// Score = 40% Pyth post share + 35% Pyth impressions (log scaled, 100k impressions = 100)
-//       + 25% successful posts (5 or more successful Pyth posts = 100).
+// Score = 40% all-time Pyth post count (50 = 80, 200+ = 100) + 35% Pyth impressions
+//       (log scaled, 20k impressions = 100) + 25% successful posts (10 or more = 100), with a soft curve.
 const CONTRIB_WEIGHTS = { share: 40, impressions: 35, successful: 25 };
 function median(arr) {
   if (!arr.length) return 0;
@@ -556,15 +744,12 @@ function contribution(posts, pythPosts) {
   const pythViews = pythPosts.map(reachOf).filter(v => v !== null);
   const impressions = pythViews.reduce((a, v) => a + v, 0);
   const successful = pythPosts.filter(t => { const v = reachOf(t); return v !== null && (v >= 1000 || (med > 0 && v >= 2 * med)); }).length;
-  const shareScore = n ? pythPosts.length / n * 100 : 0;
-  const impressionsScore = Math.min(100, Math.log10(impressions + 1) / 5 * 100);
-  const successfulScore = Math.min(100, successful / 5 * 100);
-  const score = clamp((shareScore * CONTRIB_WEIGHTS.share + impressionsScore * CONTRIB_WEIGHTS.impressions + successfulScore * CONTRIB_WEIGHTS.successful) / 100);
+  const { score, parts } = contributionValues(pythPosts.length, impressions, successful);
   return {
     score, pythPosts: pythPosts.length, sampleSize: n,
     impressions, avgImpressions: pythViews.length ? Math.round(impressions / pythViews.length) : null,
     successful, medianViews: Math.round(med),
-    parts: { share: Math.round(shareScore), impressions: Math.round(impressionsScore), successful: Math.round(successfulScore) }
+    parts
   };
 }
 
@@ -583,9 +768,7 @@ function applyAllTimePyth(entry, timelinePosts, tweetsCount, st) {
   const successful = all.filter(t => { const v = reachOf(t); return v !== null && (v >= 1000 || (med > 0 && v >= 2 * med)); }).length;
   const denom = tweetsCount > 0 ? tweetsCount : timelinePosts.length;
   const share = denom ? Math.min(100, Math.round(all.length / denom * 1000) / 10) : 0;
-  const impressionsScore = Math.min(100, Math.log10(impressions + 1) / 5 * 100);
-  const successfulScore = Math.min(100, successful / 5 * 100);
-  const score = clamp((share * CONTRIB_WEIGHTS.share + impressionsScore * CONTRIB_WEIGHTS.impressions + successfulScore * CONTRIB_WEIGHTS.successful) / 100);
+  const { score, parts } = contributionValues(all.length, impressions, successful);
   ins.pythScope = 'all';
   ins.pythComplete = r.complete;
   if (st.capped) ins.pythLimitReached = true;
@@ -604,13 +787,14 @@ function applyAllTimePyth(entry, timelinePosts, tweetsCount, st) {
     if (/@pythnetwork\b/i.test(t.full_text || '')) found.add('@pythnetwork');
     for (const tag of found) tags.set(tag, (tags.get(tag) || 0) + 1);
   }
+  ins.badgeStats = pythStats(all);
   ins.topics = [...tags.entries()].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0])).slice(0, 8).map(([tag, count]) => ({ tag, count }));
   ins.contribution = {
     ...(ins.contribution || {}),
     score, pythPosts: all.length, sampleSize: denom, impressions,
     avgImpressions: pythViews.length ? Math.round(impressions / pythViews.length) : null,
     successful, medianViews: Math.round(med), scope: 'all', complete: r.complete,
-    parts: { share: Math.round(share), impressions: Math.round(impressionsScore), successful: Math.round(successfulScore) }
+    parts
   };
 }
 
@@ -672,6 +856,11 @@ if (WEIR_API_KEY) {
   }
 }
 
+for (const [key, archive] of archives) {
+  if (archive && archive.profile) archive.profile = migrateEntry(archive.profile);
+}
+for (const key of Object.keys(db)) db[key] = migrateEntry(db[key]);
+
 const hits = new Map();
 setInterval(() => hits.clear(), 3600e3);
 
@@ -684,7 +873,7 @@ http.createServer(async (req, res) => {
   if (url.pathname === '/api/leaderboard') {
     const rows = Object.values(db).filter(u => u && u.name).map(u => {
       const c = u.insights && u.insights.contribution;
-      return c ? { name: u.name, total: u.total, contribution: c.score, pythPosts: c.pythPosts, sampleSize: c.sampleSize, impressions: c.impressions, successful: c.successful, scope: c.scope || (u.insights && u.insights.pythScope) || 'recent' }
+      return c ? { name: u.name, official: isOfficial(u.name), total: u.total, contribution: c.score, pythPosts: c.pythPosts, sampleSize: c.sampleSize, impressions: c.impressions, successful: c.successful, scope: c.scope || (u.insights && u.insights.pythScope) || 'recent' }
         : { name: u.name, total: u.total, contribution: null };
     });
     rows.sort((a, b) => {
@@ -692,7 +881,7 @@ http.createServer(async (req, res) => {
       if (a.contribution !== null && b.contribution !== a.contribution) return b.contribution - a.contribution;
       return (b.total || 0) - (a.total || 0);
     });
-    return send(200, rows.slice(0, 50));
+    return send(200, [...rows.filter(u => u.official), ...rows.filter(u => !u.official).slice(0, 50)]);
   }
   if (url.pathname === '/api/avatar') {
     return send(410, { error: 'AI avatar generation has been disabled.' });

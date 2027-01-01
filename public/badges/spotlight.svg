@@ -1,0 +1,18 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128">
+<defs>
+<linearGradient id="rim" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#dceeff"/><stop offset=".38" stop-color="#6cb6ff"/><stop offset=".7" stop-color="#2854b8"/><stop offset="1" stop-color="#6cb6ff"/></linearGradient>
+<linearGradient id="face" x1="0" y1="0" x2=".65" y2="1"><stop stop-color="#203e82"/><stop offset="1" stop-color="#0c1535"/></linearGradient>
+<radialGradient id="glow" cx=".5" cy=".3" r=".7"><stop stop-color="#6cb6ff" stop-opacity=".55"/><stop offset="1" stop-color="#6cb6ff" stop-opacity="0"/></radialGradient>
+<clipPath id="clip"><path d="M64.0,2.0 L123.0,44.8 L100.4,114.2 L27.6,114.2 L5.0,44.8Z"/></clipPath>
+</defs>
+<path d="M64.0,2.0 L123.0,44.8 L100.4,114.2 L27.6,114.2 L5.0,44.8Z" fill="url(#rim)" stroke-linejoin="round"/>
+<g transform="translate(64 64) scale(.87) translate(-64 -64)"><path d="M64.0,2.0 L123.0,44.8 L100.4,114.2 L27.6,114.2 L5.0,44.8Z" fill="#0c0719"/></g>
+<g transform="translate(64 64) scale(.79) translate(-64 -64)"><path d="M64.0,2.0 L123.0,44.8 L100.4,114.2 L27.6,114.2 L5.0,44.8Z" fill="url(#face)"/><path d="M64.0,2.0 L123.0,44.8 L100.4,114.2 L27.6,114.2 L5.0,44.8Z" fill="url(#glow)"/></g>
+<g transform="translate(64 64) scale(.69) translate(-64 -64)"><path d="M64.0,2.0 L123.0,44.8 L100.4,114.2 L27.6,114.2 L5.0,44.8Z" fill="none" stroke="#dceeff" stroke-opacity=".3" stroke-width="1.5"/></g>
+<g clip-path="url(#clip)"><path d="M0 0h128v28C91 15 43 48 0 61z" fill="#fff" opacity=".10"/></g>
+<g transform="translate(64 64) scale(.88) translate(-64 -64)" stroke-linecap="round" stroke-linejoin="round"><path d="M53 57 30 99h68L75 57z" fill="#6cb6ff" opacity=".7"/>
+<rect x="36" y="100" width="56" height="6" rx="3" fill="#cfe8ff"/>
+<g transform="rotate(0)"><path d="M49 29h30l-5 29H54z" fill="#cfe8ff" stroke="#160d29" stroke-width="2"/><path d="M64 22v7" stroke="#cfe8ff" stroke-width="4"/></g>
+<path d="m64 65 4.5 9.4 10.3 1.4-7.5 7.2 1.8 10.2L64 88.3l-9.1 4.9 1.8-10.2-7.5-7.2 10.3-1.4z" fill="#f7f5ff"/></g>
+
+</svg>

@@ -1,0 +1,18 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128">
+<defs>
+<linearGradient id="rim" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#dceeff"/><stop offset=".38" stop-color="#6cb6ff"/><stop offset=".7" stop-color="#2854b8"/><stop offset="1" stop-color="#6cb6ff"/></linearGradient>
+<linearGradient id="face" x1="0" y1="0" x2=".65" y2="1"><stop stop-color="#203e82"/><stop offset="1" stop-color="#0c1535"/></linearGradient>
+<radialGradient id="glow" cx=".5" cy=".3" r=".7"><stop stop-color="#6cb6ff" stop-opacity=".55"/><stop offset="1" stop-color="#6cb6ff" stop-opacity="0"/></radialGradient>
+<clipPath id="clip"><path d="M64 4a60 60 0 1 0 .1 0Z"/></clipPath>
+</defs>
+<path d="M64 4a60 60 0 1 0 .1 0Z" fill="url(#rim)" stroke-linejoin="round"/>
+<g transform="translate(64 64) scale(.87) translate(-64 -64)"><path d="M64 4a60 60 0 1 0 .1 0Z" fill="#0c0719"/></g>
+<g transform="translate(64 64) scale(.79) translate(-64 -64)"><path d="M64 4a60 60 0 1 0 .1 0Z" fill="url(#face)"/><path d="M64 4a60 60 0 1 0 .1 0Z" fill="url(#glow)"/></g>
+<g transform="translate(64 64) scale(.69) translate(-64 -64)"><path d="M64 4a60 60 0 1 0 .1 0Z" fill="none" stroke="#dceeff" stroke-opacity=".3" stroke-width="1.5"/></g>
+<g clip-path="url(#clip)"><path d="M0 0h128v28C91 15 43 48 0 61z" fill="#fff" opacity=".10"/></g>
+<g transform="translate(64 64) scale(.88) translate(-64 -64)" stroke-linecap="round" stroke-linejoin="round"><circle cx="64" cy="45" r="8" fill="#cfe8ff"/>
+<path d="M48 30a22 22 0 0 0 0 31M80 30a22 22 0 0 1 0 31" fill="none" stroke="#cfe8ff" stroke-width="6"/>
+<path d="M36 20a38 38 0 0 0 0 51M92 20a38 38 0 0 1 0 51" fill="none" stroke="#6cb6ff" stroke-width="6"/>
+<path d="m64 54-15 47m15-47 15 47M54 84h20M49 100h30" fill="none" stroke="#cfe8ff" stroke-width="5"/></g>
+
+</svg>

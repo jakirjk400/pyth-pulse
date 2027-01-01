@@ -754,3 +754,60 @@ button { font: inherit; color: inherit; }
 }
 
 .ins-box small.count-pending { margin-top: 8px; color: var(--pyth-soft); font-weight: 600; line-height: 1.4; }
+
+/* ---- v6: expanded badge collection and official accounts ---- */
+.badge-showcase { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; }
+.badge-showcase .bs-card { flex-direction: row; align-items: center; gap: 13px; padding: 14px; border-radius: 16px; }
+.badge-showcase .bs-emblem { width: 64px; height: 64px; flex-shrink: 0; }
+.badge-showcase .bs-card h3 { font-size: 15px; margin-bottom: 4px; line-height: 1.25; }
+.badge-showcase .bs-card p { font-size: 12.5px; line-height: 1.4; }
+
+.result-grid > .wide .bar-row { min-width: 0; }
+.breakdown-placeholder { display: none; }
+.badges-panel .badge-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 9px; }
+.badges-panel .badge-tile { align-items: flex-start; padding: 10px; gap: 10px; border-radius: 12px; }
+.badges-panel .badge-tile .emblem { width: 46px; height: 46px; }
+.badges-panel .badge-tile .badge-name { display: block; font-size: 13.5px; line-height: 1.3; color: var(--text, #f7f5ff); overflow-wrap: anywhere; }
+.badges-panel .badge-tile.locked .badge-name { color: var(--text-60); }
+.badges-panel .badge-tile .rb-desc { font-size: 11.5px; line-height: 1.35; }
+.res-badge .badge-tier { align-self: flex-start; font-family: var(--ff-mono); font-size: 10px; font-weight: 700; text-transform: uppercase; letter-spacing: .08em; }
+.res-badge .tier-bronze { color: #e6a977; }
+.res-badge .tier-silver { color: #d5ddec; }
+.res-badge .tier-gold, .res-badge .tier-official { color: #ffd166; }
+.locked-badges { margin-top: 14px; }
+.badges-panel .badge-tile.locked { background: rgba(255,255,255,.015); }
+.locked-heading { color: var(--text-60); font-size: 12px; margin-bottom: 8px; font-family: var(--ff-mono); text-transform: uppercase; letter-spacing: .08em; }
+.badge-tips { margin-top: 16px; padding-top: 14px; border-top: 1px solid var(--border); }
+.badge-tips h4 { margin: 0; font-size: 14px; }
+.badge-tips .tips-list { margin-top: 8px; }
+.score-note { margin: 14px 0 0; color: var(--text-60); font-size: 12.5px; line-height: 1.5; }
+
+#result .result-grid > .panel.wide:has(.bars) .bars { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 18px 28px; }
+
+.official-label { display: inline-flex; align-items: center; gap: 5px; color: #ffe39a; background: rgba(255, 209, 102, .12); border-color: rgba(255, 209, 102, .45); padding-left: 5px; }
+.official-label img { width: 22px; height: 22px; display: inline-block; }
+.lb-row.is-official { background: linear-gradient(90deg, rgba(255, 209, 102, .13), rgba(147, 102, 249, .10)); border-bottom: 1px solid rgba(255, 209, 102, .35); }
+.lb-row.is-official:hover { background: rgba(255, 209, 102, .16); }
+.official-rank { display: inline-flex; flex-direction: column; align-items: center; gap: 2px; color: #ffd166; font-size: 10.5px; font-weight: 700; }
+.official-rank > span { color: #ffd166; font-size: 10.5px; line-height: 1; }
+
+@media (max-width: 1100px) {
+  .badge-showcase, .badges-panel .badge-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+}
+@media (max-width: 760px) {
+  .badge-showcase, .badges-panel .badge-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  #result .result-grid > .panel.wide:has(.bars) .bars { grid-template-columns: 1fr; }
+}
+@media (max-width: 640px) {
+  .badges-panel { padding: 16px; }
+  .badges-panel .badge-grid { gap: 8px; }
+  .badges-panel .badge-tile { flex-direction: column; gap: 7px; padding: 10px; }
+  .badge-showcase .bs-card { flex-direction: column; align-items: flex-start; padding: 12px; gap: 8px; }
+  .badge-showcase .bs-emblem { width: 56px; height: 56px; }
+}
+
+@media (max-width: 640px) {
+  .badges-panel .badge-tile { flex-direction: row; align-items: center; gap: 8px; padding: 8px; }
+  .badges-panel .badge-tile .emblem { width: 40px; height: 40px; }
+  .badges-panel .badge-tile .badge-name { font-size: 12.5px; }
+}
