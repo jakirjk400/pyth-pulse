@@ -25,7 +25,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@500;600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=Syne:wght@600;700;800&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="/styles.css?v=pulse12">
+<link rel="stylesheet" href="/styles.css?v=pulse13">
 </head>
 <body>
 <a class="skip" href="#main">Skip to content</a>
@@ -49,7 +49,7 @@
 
     <nav class="nav-links" aria-label="Primary">
       <a href="#leaderboard">Leaderboard</a>
-      <a href="#how">Scoring</a>
+      <a href="#how">How the score works</a>
       <a href="#badges">Badges</a>
       <a href="#faq">FAQ</a>
     </nav>
@@ -64,7 +64,7 @@
   <div class="mobile-nav" id="mobileDrawer" hidden>
     <a href="#check">Check Account</a>
     <a href="#leaderboard">Leaderboard</a>
-    <a href="#how">Scoring Architecture</a>
+    <a href="#how">How the score works</a>
     <a href="#badges">Badges</a>
     <a href="#faq">FAQ</a>
   </div>
@@ -186,18 +186,18 @@
     <div class="ticker-track">
       <div class="ticker-group">
         <span>PYTH COMMUNITY SCORECARD</span><i>/</i>
-        <span>PYTH CONTENT QUALITY 35%</span><i>/</i>
-        <span>ENGAGEMENT 25%</span><i>/</i>
-        <span>REACH 20%</span><i>/</i>
-        <span>PYTH LOYALTY 20%</span><i>/</i>
+        <span>PYTH CONTENT QUALITY 45%</span><i>/</i>
+        <span>ENGAGEMENT 30%</span><i>/</i>
+        <span>REACH 15%</span><i>/</i>
+        <span>COUNT + CONSISTENCY 10%</span><i>/</i>
         <span>SHAREABLE 1080×1080 PNG CARD</span><i>/</i>
       </div>
       <div class="ticker-group">
         <span>PYTH COMMUNITY SCORECARD</span><i>/</i>
-        <span>PYTH CONTENT QUALITY 35%</span><i>/</i>
-        <span>ENGAGEMENT 25%</span><i>/</i>
-        <span>REACH 20%</span><i>/</i>
-        <span>PYTH LOYALTY 20%</span><i>/</i>
+        <span>PYTH CONTENT QUALITY 45%</span><i>/</i>
+        <span>ENGAGEMENT 30%</span><i>/</i>
+        <span>REACH 15%</span><i>/</i>
+        <span>COUNT + CONSISTENCY 10%</span><i>/</i>
         <span>SHAREABLE 1080×1080 PNG CARD</span><i>/</i>
       </div>
     </div>
@@ -214,8 +214,8 @@
       <div class="sec-bar reveal">
         <div>
           <span class="sec-eyebrow">01 · COMMUNITY RANKINGS</span>
-          <h2 class="sec-title">Pyth Contribution Leaderboard</h2>
-          <p class="sec-lead">Ranked by Pyth Contribution Score — combining Pyth post volume, Pyth impressions and high-reach breakout tweets. Click any account to inspect its full scorecard.</p>
+          <h2 class="sec-title">Pyth Pulse Leaderboard</h2>
+          <p class="sec-lead">Community accounts are ranked by Pulse score: Pyth Content Quality 45%, Engagement 30%, Reach 15%, and post count plus consistency 10%. Accounts still being counted or rated are listed separately as pending. <a href="#how">How the score works</a>. Click any account to inspect its full scorecard.</p>
         </div>
         <div class="lb-tools">
           <span class="lb-count" id="lbStat"></span>
@@ -228,7 +228,7 @@
           <span>RANK</span>
           <span>ACCOUNT</span>
           <span>PYTH POSTS · IMPRESSIONS · SUCCESSFUL</span>
-          <span style="text-align:right">CONTRIBUTION</span>
+          <span style="text-align:right">PULSE</span>
         </div>
         <div id="board" class="lb-body" role="table" aria-label="Community leaderboard">
           <div class="lb-empty">Loading leaderboard…</div>
@@ -242,49 +242,49 @@
     <div class="wrap">
       <div class="sec-head reveal">
         <span class="sec-eyebrow">02 · METHODOLOGY</span>
-        <h2 class="sec-title">Four Pillars Behind Every Score</h2>
-        <p class="sec-lead">Transparent 0–100 scoring built purely from public X activity — zero logins, zero wallet prompts. Scores are based on all your Pyth posts, and the final Pulse score combines these pillars with Pyth contribution. Official Pyth accounts are scored separately.</p>
+        <h2 class="sec-title">How the score works</h2>
+        <p class="sec-lead">Pulse is a 0–100 score from public X activity. No login and no wallet. The community Pulse is Pyth Content Quality 45%, Engagement 30%, Reach 15%, and post count plus consistency 10%. Post count does not decide the ranking by itself. Engagement is the average engagement on each Pyth post, not a sum that grows just because there are more posts. A Pyth post is an original post or reply by the account that mentions Pyth, $PYTH, @PythNetwork or #pyth. Pure reposts do not count. Accounts with no Pyth posts score 0. Accounts with fewer than 5 Pyth posts get a reduced Pulse. If the all-time count is unfinished, the AI rating is not finished, or the post history has not yet been checked against X full-archive search, the account is shown as calculating / pending and is not ranked. This is because the earlier search could stop early and miss replies, including for @JACK__400. Official @PythNetwork and Pyth Team accounts are scored separately, pinned above the community ranking, and are not ranked. No account gets special treatment. Pyth Pulse is community-made by @JACK__400 and is not affiliated with Pyth Network.</p>
       </div>
 
       <div class="bento-grid reveal">
         <article class="bento-card is-featured">
           <div class="bento-top">
             <span class="bento-idx">PILLAR 01</span>
-            <span class="bento-weight">35%</span>
+            <span class="bento-weight">45%</span>
           </div>
           <h3>Pyth Content Quality</h3>
           <p>AI rating of your latest 20 Pyth posts, judging originality, insight, accuracy and usefulness to the Pyth community. The score blends 70% of the average rating with 30% of a views-weighted average. Low-effort, gm, spam, pure shill and copy-paste posts score low. 70+ unlocks Educator. If an account has no Pyth posts, this score is 0. Pure retweets are filtered out.</p>
-          <div class="bento-meter"><i style="width:35%"></i></div>
+          <div class="bento-meter"><i style="width:45%"></i></div>
         </article>
 
         <article class="bento-card">
           <div class="bento-top">
             <span class="bento-idx">PILLAR 02</span>
-            <span class="bento-weight">25%</span>
+            <span class="bento-weight">30%</span>
           </div>
           <h3>Engagement Rate</h3>
           <p>Measures likes, replies and reposts relative to views across all your Pyth posts — rewarding real community conversation over passive follower count. A gentle curve gives credit for smaller amounts of engagement.</p>
-          <div class="bento-meter"><i style="width:25%"></i></div>
+          <div class="bento-meter"><i style="width:30%"></i></div>
         </article>
 
         <article class="bento-card">
           <div class="bento-top">
             <span class="bento-idx">PILLAR 03</span>
-            <span class="bento-weight">20%</span>
+            <span class="bento-weight">15%</span>
           </div>
           <h3>Reach</h3>
           <p>Half followers and half average views on all your Pyth posts, both on a logarithmic scale. Followers range from 10 (0) to 50,000 (100); average views range from 10 (0) to 10,000 (100).</p>
-          <div class="bento-meter"><i style="width:20%"></i></div>
+          <div class="bento-meter"><i style="width:15%"></i></div>
         </article>
 
         <article class="bento-card">
           <div class="bento-top">
             <span class="bento-idx">PILLAR 04</span>
-            <span class="bento-weight">20%</span>
+            <span class="bento-weight">10%</span>
           </div>
-          <h3>Pyth Loyalty</h3>
+          <h3>Post count + consistency</h3>
           <p>Based on all your Pyth posts: 70% the all-time post count on a continuous logarithmic curve that keeps rewarding more posts (1 post = 11, 50 = 63, 243 = 88, 500+ = 100), and 30% the share of recent posts about Pyth. A loyalty score of 70+ unlocks Pyth Loyalist.</p>
-          <div class="bento-meter"><i style="width:20%"></i></div>
+          <div class="bento-meter"><i style="width:10%"></i></div>
         </article>
       </div>
     </div>
@@ -342,11 +342,11 @@
         </details>
         <details class="faq-item">
           <summary>How is the Pulse score calculated?</summary>
-          <p>The Pulse score starts from Pyth Content Quality (35%), Engagement (25%), Reach (20%) and Pyth Loyalty (20%). Pyth Content Quality is an AI rating of your latest 20 Pyth posts (70% average, 30% views-weighted). Engagement and Reach are measured on your Pyth posts only. Reach is half followers and half average views on all your Pyth posts. Each half uses a logarithmic scale: 10 followers scores 0 and 50,000 or more scores 100; 10 average views scores 0 and 10,000 or more scores 100. The weighted pillars are combined with the Pyth Contribution Score. Accounts with fewer than 5 Pyth posts get a reduced Pulse: accounts with no Pyth posts score 0, and a single Pyth post gives only a low score. From 5 Pyth posts on, the score grows with the number and quality of all your Pyth posts. If an AI content rating is unavailable, the remaining pillars are reweighted.</p>
+          <p>Community Pulse is Pyth Content Quality (45%), Engagement (30%), Reach (15%) and post count plus consistency (10%). Pyth Content Quality is an AI rating of your latest 20 Pyth posts (70% average, 30% views-weighted). Engagement and Reach are measured on your Pyth posts only. Reach is half followers and half average views on all your Pyth posts. Each half uses a logarithmic scale: 10 followers scores 0 and 50,000 or more scores 100; 10 average views scores 0 and 10,000 or more scores 100. Accounts with fewer than 5 Pyth posts get a reduced Pulse: accounts with no Pyth posts score 0, and a single Pyth post gives only a low score. From 5 Pyth posts on, the score grows with the number and quality of all your Pyth posts. If an AI content rating is unavailable, the remaining pillars are reweighted.</p>
         </details>
         <details class="faq-item">
           <summary>How is the Community Leaderboard ranked?</summary>
-          <p>Community accounts are ranked by their Pyth Contribution Score, based on all your Pyth posts: 35% all-time Pyth post count on a continuous log curve (500+ = 100), 25% Pyth impressions (log scale, 50,000 = 100), 15% successful Pyth posts (log scale, 30+ = 100) and 25% the AI quality rating of the latest 20 Pyth posts. Pyth post counts cover all of a profile's Pyth posts found by search, back through its history (safety limit 3,000), and fall back to recent posts if search is unavailable.</p>
+          <p>Community accounts are ranked by Pulse score. The separate Pyth Contribution Score is not used for ranking. It is based on all your Pyth posts: 35% all-time Pyth post count on a continuous log curve (500+ = 100), 25% Pyth impressions (log scale, 50,000 = 100), 15% successful Pyth posts (log scale, 30+ = 100) and 25% the AI quality rating of the latest 20 Pyth posts. Pyth post counts cover all of a profile's Pyth posts found by search, back through its history (safety limit 3,000), and fall back to recent posts if search is unavailable.</p>
         </details>
         <details class="faq-item">
           <summary>How are official Pyth accounts scored?</summary>
@@ -394,7 +394,7 @@
     </div>
     <div class="foot-links">
       <a href="#leaderboard">Leaderboard</a>
-      <a href="#how">Scoring</a>
+      <a href="#how">How the score works</a>
       <a href="#faq">FAQ</a>
       <a href="https://x.com/JACK__400" target="_blank" rel="noopener">Built by @JACK__400</a>
     </div>
@@ -402,6 +402,6 @@
 </footer>
 
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
-<script src="/app.js?v=pulse12" defer></script>
+<script src="/app.js?v=pulse13" defer></script>
 </body>
 </html>

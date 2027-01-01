@@ -28,10 +28,10 @@ const ICONS = {
 };
 
 const CATS = {
-  'Content quality': { w: 35, label: 'Pyth Content Quality', desc: "AI rating of your latest 20 Pyth posts for originality, insight, accuracy and usefulness to the Pyth community: 70% average score, 30% views-weighted average. Low-effort, gm, spam, pure shill and copy-paste posts score low. No Pyth posts means a score of 0." },
-  'Engagement': { w: 25, desc: 'Likes, replies and reposts relative to views, measured on all your Pyth posts, on a gentle curve.' },
-  'Reach': { w: 20, desc: "Average of two log-scaled measures: followers (10 or fewer = 0, 50,000+ = 100) and average views on all your Pyth posts (10 or fewer = 0, 10,000+ = 100)." },
-  'Pyth loyalty': { w: 20, label: 'Pyth Loyalty', desc: 'Based on all your Pyth posts: 70% all-time post count on a continuous log curve (1 = 11, 50 = 63, 243 = 88, 500+ = 100) and 30% the share of recent posts about Pyth.' }
+  'Content quality': { w: 45, label: 'Pyth Content Quality', desc: "AI rating of your latest 20 Pyth posts for originality, insight, accuracy and usefulness to the Pyth community: 70% average score, 30% views-weighted average. Low-effort, gm, spam, pure shill and copy-paste posts score low. No Pyth posts means a score of 0." },
+  'Engagement': { w: 30, desc: 'Likes, replies and reposts relative to views, measured on all your Pyth posts, on a gentle curve.' },
+  'Reach': { w: 15, desc: "Average of two log-scaled measures: followers (10 or fewer = 0, 50,000+ = 100) and average views on all your Pyth posts (10 or fewer = 0, 10,000+ = 100)." },
+  'Pyth loyalty': { w: 10, label: 'Post count + consistency', desc: 'Based on all your Pyth posts: 70% all-time post count on a continuous log curve (1 = 11, 50 = 63, 243 = 88, 500+ = 100) and 30% the share of recent posts about Pyth.' }
 };
 
 const BADGES = {
@@ -879,7 +879,7 @@ function renderResult(d) {
       ? (d.team ? '100% · Pyth Team' : '100% · official Pyth posts')
       : (ins.pythShare || 0) + '% of ' + fmt(ins.recentShareCount ?? ins.sampleSize) + ' recent own posts';
     const boxes = [
-      c.score !== undefined ? h('div', { class: 'ins-box is-hero' }, h('b', { text: String(c.score) }), h('span', { text: 'Pyth Contribution' }), h('small', { text: d.official ? (d.team ? 'Pyth Team · not ranked' : 'Official · not ranked') : 'Leaderboard ranking score' })) : null,
+      c.score !== undefined ? h('div', { class: 'ins-box is-hero' }, h('b', { text: String(c.score) }), h('span', { text: 'Pyth Contribution' }), h('small', { text: d.official ? (d.team ? 'Pyth Team · not ranked' : 'Official · not ranked') : 'Not used for ranking' })) : null,
       h('div', { class: 'ins-box' }, h('b', { text: fmt(ins.pythPosts) + (capped ? '+' : '') }), h('span', { text: allTime ? 'All-time Pyth Posts' : 'Recent Pyth Posts' }), h('small', { text: shareNote }),
         (capped || !allTime) && !ins.pythLimitReached
           ? h('small', { class: 'count-pending', role: 'status', text: 'Still counting older posts — check back in a few minutes' })
@@ -1021,21 +1021,23 @@ async function loadBoard() {
       board.replaceChildren(h('div', { class: 'lb-empty', text: 'No accounts checked yet. Search an X handle above to claim #1.' }));
       return;
     }
-    const communityRows = rows.filter(u => !u.official && !u.team);
+    const communityRows = rows.filter(u => !u.official && !u.team && !u.pending);
+    const pendingRows = rows.filter(u => !u.official && !u.team && u.pending);
     const teamRows = rows.filter(u => u.team && !u.official);
     if (stat) stat.textContent = communityRows.length + (communityRows.length === 1 ? ' community account' : ' community accounts');
     board.replaceChildren();
     let pendingHeader = false;
     const teamRowsView = teamRows.map(pinnedView);
-    [...rows.filter(u => u.official), ...teamRowsView, ...communityRows].forEach(u => {
+    [...rows.filter(u => u.official), ...teamRowsView, ...communityRows, ...pendingRows].forEach(u => {
       if (u.team && u === teamRowsView[0]) board.append(h('div', { class: 'lb-section', role: 'row', text: 'Pyth Team · pinned, not ranked' }));
       if (teamRows.length && u === communityRows[0]) board.append(h('div', { class: 'lb-section', role: 'row', text: 'Community ranking' }));
+      const pending = !!u.pending && !u.official && !u.team;
       const i = communityRows.indexOf(u);
-      const has = u.contribution !== null && u.contribution !== undefined;
-      if (has && !u.official) rankMap.set(String(u.name).toLowerCase(), i + 1);
-      if (!has && !u.official && !pendingHeader) {
+      const has = !pending && u.total !== null && u.total !== undefined;
+      if (has && !u.official && !u.team) rankMap.set(String(u.name).toLowerCase(), i + 1);
+      if (pending && !pendingHeader) {
         pendingHeader = true;
-        board.append(h('div', { class: 'lb-pending', text: 'Waiting for refresh: these accounts were checked before Pyth contribution stats were added and will rank after their next 24h refresh.' }));
+        board.append(h('div', { class: 'lb-pending', text: 'Calculating / pending: these accounts are still being counted or rated, so they are not ranked yet. A partial count is not a final score.' }));
       }
       const cls = u.official ? 'mn' : !has ? 'mn' : i === 0 ? 'm1' : i === 1 ? 'm2' : i === 2 ? 'm3' : 'mn';
       const cell = (v, label) => h('span', { class: 'lb-num' + (has ? '' : ' na') }, h('span', { class: 'lb-lbl', text: label }), has ? fmt(v) : '—');
@@ -1047,14 +1049,14 @@ async function loadBoard() {
         h('span', { class: 'rank' }, u.official ? h('span', { class: 'official-rank' + (u.team ? ' team-rank' : '') }, h('img', { src: pinnedBadge(u), alt: '', width: '28', height: '28' }), h('span', { text: u.team ? 'Team' : 'Official' })) : h('span', { class: 'medal ' + cls, text: has ? String(i + 1) : '–' })),
         h('span', { class: 'lb-user' },
           h('span', { class: 'lb-av', 'aria-hidden': 'true', text: initials(u.name) }),
-          h('span', { class: 'lb-name' }, '@' + u.name, h('small', { class: 'lb-pulse', text: 'Pulse ' + (u.total === null || u.total === undefined ? '—' : u.total) }))
+          h('span', { class: 'lb-name' }, '@' + u.name, h('small', { class: 'lb-pulse', text: pending ? 'Calculating' : ('Contribution ' + (u.contribution === null || u.contribution === undefined ? '—' : u.contribution)) }))
         ),
         h('span', { class: 'lb-metrics' },
-          cell(u.pythPosts, u.scope === 'all' ? 'All-time Pyth' : 'Recent Pyth'),
+          cell(u.pythPosts, u.partial ? 'Partial count' : (u.scope === 'all' ? 'All-time Pyth' : 'Recent Pyth')),
           cell(u.impressions, u.official && !u.team ? 'Recent Views' : 'Impressions'),
           cell(u.successful, 'Successful')
         ),
-        h('span', { class: 'lb-score' + (has ? '' : ' na') }, has ? String(u.contribution) : '—')
+        h('span', { class: 'lb-score' + (has ? '' : ' na') }, pending ? 'Pending' : (has ? String(u.total) : '—'))
       ));
     });
   } catch {

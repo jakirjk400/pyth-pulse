@@ -17,7 +17,7 @@ const isPinned = name => isOfficial(name) || isTeam(name);
 
 // Reach (20% of Pulse): half followers and half average views on the account's own recent posts.
 // Both use a log scale: followers 10 -> 0, 50,000 -> 100; average views 10 -> 0, 10,000 -> 100.
-const PULSE_WEIGHTS = { 'Content quality': 35, 'Engagement': 25, 'Reach': 20, 'Pyth loyalty': 20 };
+const PULSE_WEIGHTS = { 'Content quality': 45, 'Engagement': 30, 'Reach': 15, 'Pyth loyalty': 10 };
 const bound = x => Math.max(0, Math.min(100, Number(x) || 0));
 function logScale(value, max) {
   const v = Number(value) || 0;
@@ -130,15 +130,14 @@ function finalizeScore(e) {
   if (official) total = 100;
   else if (!count) total = 0;
   else {
-    const contributionScore = ins.contribution ? c.score : 0;
-    const lifted = 100 * Math.pow(bound(base) / 100, 0.75);
-    const combined = communityTop(Math.max(lifted * 0.65 + contributionScore * 0.35, contributionScore));
-    total = clamp(activityFactor(count) * combined);
+    // Community Pulse is the weighted pillars only: Quality 45, Engagement 30, Reach 15, count/consistency 10.
+    // Contribution is shown separately and is not mixed into Pulse. Few Pyth posts still reduce the score.
+    total = clamp(activityFactor(count) * communityTop(base));
   }
   e.total = total;
   e.official = isOfficial(e.name);
   if (isTeam(e.name)) e.team = true; else delete e.team;
-  e.scoringVersion = 4;
+  e.scoringVersion = 5;
   if (e.insights) {
     ins.pythShare = official ? 100 : Math.round(recentShare * 1000) / 10;
     ins.recentShareCount = raw.recentCount ?? ins.recentShareCount ?? ins.sampleSize ?? 0;
@@ -212,7 +211,12 @@ function migrateEntry(e) {
     return next;
   }
   if (!e || typeof e !== 'object' || !e.parts) return e;
-  if (e.scoringVersion === 4 && !('sorsaScore' in e)) return e;
+  if (e.scoringVersion === 5 && !('sorsaScore' in e)) return e;
+  if (e.scoringVersion === 4 && e.scoring && !('sorsaScore' in e)) {
+    const next = structuredClone(e);
+    if (!isPinned(e.name)) applyAllPythMetrics(next);
+    return finalizeScore(next);
+  }
   if ((e.scoringVersion === 2 || e.scoringVersion === 3) && e.scoring && !('sorsaScore' in e)) {
     const next = structuredClone(e);
     // Keep official accounts exactly as they were before this scoring change.
@@ -767,7 +771,15 @@ function createSearch(name, candidate, timeline) {
   const archive = archives.get(key);
   if (archive && archive.since) {
     st.since = archive.since;
-    for (const t of archive.posts || []) st.seen.set(String(t.id_str || t.id), structuredClone(t));
+  }
+  // Keep previously collected posts, including verified histories and unfinished searches.
+  if (archive && Array.isArray(archive.posts)) {
+    for (const t of archive.posts) st.seen.set(String(t.id_str || t.id), structuredClone(t));
+  }
+  if (archive && archive.progress && !archive.progress.complete && archive.progress.cursor) {
+    st.cursor = archive.progress.cursor;
+    st.pages = archive.progress.pages || 0;
+    if (archive.progress.startedAt) st.startedAt = archive.progress.startedAt;
   }
   // Keep the original search handle spelling/value.
   if (candidate.name && candidate.name.toLowerCase() !== key) {
@@ -920,8 +932,13 @@ function searchPosts(st) {
 function publishSearch(st, stopped = false) {
   if (st.complete && !st.archived) {
     const prevArchive = archives.get(st.key);
-    archives.set(st.key, { since: st.startedAt, posts: searchPosts(st), ratings: (prevArchive && prevArchive.ratings) || {} });
+    archives.set(st.key, { since: st.startedAt, posts: searchPosts(st), ratings: (prevArchive && prevArchive.ratings) || {}, verified: prevArchive && prevArchive.verified, verifiedComplete: prevArchive && prevArchive.verifiedComplete, progress: { cursor: null, pages: st.pages, complete: true, startedAt: st.startedAt } });
     st.archived = 'pending';
+  } else if (!st.complete) {
+    // Save unfinished search progress so a restart can resume instead of starting over.
+    const prevArchive = archives.get(st.key) || { since: null, posts: [], ratings: {} };
+    archives.set(st.key, { ...prevArchive, posts: searchPosts(st), ratings: prevArchive.ratings || {}, progress: { cursor: st.cursor, pages: st.pages, complete: false, startedAt: st.startedAt } });
+    saveArchives();
   }
   const entry = structuredClone(st.candidate);
   applyAllTimePyth(entry, st.timeline, st.tweetsCount, st);
@@ -1171,12 +1188,102 @@ for (const key of Object.keys(db)) db[key] = migrateEntry(db[key]);
 for (const key of Object.keys(db)) {
   const e = db[key];
   if (!e || !e.parts || isPinned(key)) continue;
-  if (e.scoringVersion !== 4 || e.scoring?.pythEngagement === undefined) {
+  if (e.scoringVersion !== 5 || e.scoring?.pythEngagement === undefined) {
     const next = structuredClone(e);
     applyAllPythMetrics(next);
     db[key] = finalizeScore(next);
   }
   if (GROQ_API_KEY && ratingIncomplete(key)) db[key].ratingPending = true;
+}
+
+
+// Verified histories collected offline from X full-archive search, applied equally to every listed account.
+// Used because Weir search can stop early and can miss replies. No Weir credits are spent here.
+const VERIFIED_FILE = path.join(__dirname, 'verified-histories.json');
+const verifiedHistories = (() => { try { return JSON.parse(fs.readFileSync(VERIFIED_FILE, 'utf8')).accounts || {}; } catch { return {}; } })();
+function postKey(t) { return String(t.id_str || t.id || ''); }
+function applyVerifiedHistories() {
+  for (const [key, v] of Object.entries(verifiedHistories)) {
+    if (!v || !v.complete || isPinned(key)) continue;
+    const prev = archives.get(key) || { since: null, posts: [], ratings: {} };
+    const map = new Map();
+    for (const t of prev.posts || []) if (postKey(t)) map.set(postKey(t), t);
+    for (const t of v.posts || []) {
+      const id = postKey(t);
+      if (!id) continue;
+      const old = map.get(id);
+      if (!old) map.set(id, t);
+      else if ((old.view_count === undefined || old.view_count === null) && t.view_count !== undefined && t.view_count !== null) map.set(id, { ...old, view_count: t.view_count });
+    }
+    const posts = [...map.values()].filter(t => !t.retweeted_status && !/^RT @/.test(t.full_text || '') && PYTH_RE.test(t.full_text || ''));
+    archives.set(key, { ...prev, posts, ratings: prev.ratings || {}, verified: true, verifiedComplete: true });
+    let e = db[key];
+    if (!e) continue;
+    e = structuredClone(e);
+    if (e.leaderboardOnly) {
+      e.leaderboardOnly = false;
+      e.parts = e.parts || { 'Content quality': null, 'Engagement': 0, 'Reach': 0, 'Pyth loyalty': 0 };
+      e.scoring = e.scoring || {};
+      e.history = e.history || [];
+      e.badges = e.badges || [];
+      if (e.followers === undefined || e.followers === null) e.followers = v.followers || 0;
+      if (!e.at) e.at = Date.now();
+    }
+    if ((e.followers === undefined || e.followers === null) && v.followers) e.followers = v.followers;
+    e.insights = e.insights || {};
+    const ins = e.insights;
+    const views = posts.map(reachOf).filter(x => x !== null);
+    const impressions = views.reduce((a, b) => a + b, 0);
+    const med = median(views.length ? views : [0]);
+    const successful = posts.filter(t => { const val = reachOf(t); return val !== null && (val >= 1000 || (med > 0 && val >= 2 * med)); }).length;
+    const dates = posts.map(postDate).filter(Boolean).sort();
+    ins.pythPosts = posts.length;
+    ins.pythScope = 'all';
+    ins.pythComplete = true;
+    ins.verifiedHistory = true;
+    delete ins.pythLimitReached;
+    ins.pythFirstAt = dates[0] || ins.pythFirstAt || null;
+    ins.pythLastAt = dates[dates.length - 1] || ins.pythLastAt || null;
+    ins.badgeStats = pythStats(posts);
+    ins.topPyth = [...posts].sort(byReach).slice(0, 5).map(packPost);
+    const prevC = ins.contribution || {};
+    ins.contribution = { ...prevC, pythPosts: posts.length, impressions, successful, scope: 'all', complete: true };
+    if (e.scoring && e.scoring.recentShare === undefined) e.scoring.recentShare = 0;
+    applyAllPythMetrics(e);
+    db[key] = finalizeScore(e);
+    archives.get(key).profile = structuredClone(db[key]);
+  }
+  saveArchives();
+}
+
+function entryPending(e) {
+  if (!e || isPinned(e.name)) return false;
+  if (e.leaderboardOnly || e.total === null || e.total === undefined) return true;
+  const i = e.insights || {};
+  // Weir search can miss replies even when it finishes, so only X-verified histories are ranked.
+  const archive = archives.get(String(e.name || '').toLowerCase());
+  if (!i.verifiedHistory && !(archive && archive.verifiedComplete)) return true;
+  const count = Number(i.contribution?.pythPosts ?? i.pythPosts ?? 0) || 0;
+  if (i.pythScope === 'recent') return true;
+  if (i.pythScope === 'all' && i.pythComplete === false && !i.pythLimitReached) return true;
+  if (count > 0 && !(i.rating && i.rating.complete)) return true;
+  if (e.ratingPending) return true;
+  return false;
+}
+
+
+// Resume unfinished all-time searches saved before a restart. Does not start a new search from scratch.
+function resumeSavedSearches() {
+  if (!WEIR_API_KEY) return;
+  for (const [key, archive] of archives) {
+    if (!archive || !archive.progress || archive.progress.complete || !archive.progress.cursor) continue;
+    if (isPinned(key) || archive.verifiedComplete) continue;
+    const entry = db[key];
+    if (!entry || isFull(entry)) continue;
+    if (searches.has(key)) continue;
+    const st = createSearch(entry.name || key, entry, []);
+    enqueueSearch(st);
+  }
 }
 
 // ---- Durable storage (MantleDB, free key-value store) so restarts/redeploys keep the leaderboard and caches ----
@@ -1347,18 +1454,24 @@ const server = http.createServer(async (req, res) => {
   if (url.pathname === '/api/leaderboard') {
     const rows = Object.values(db).filter(u => u && u.name).map(u => {
       const c = u.insights && u.insights.contribution;
-      return c ? { rating: u.insights.rating || null, name: u.name, official: isOfficial(u.name), ...(isTeam(u.name) ? { team: true } : {}), total: u.total, contribution: c.score, pythPosts: c.pythPosts, sampleSize: c.sampleSize, impressions: c.impressions, successful: c.successful, scope: c.scope || (u.insights && u.insights.pythScope) || 'recent' }
+      const pending = entryPending(u);
+      const partial = !!(u.insights && (u.insights.pythScope === 'recent' || (u.insights.pythComplete === false && !u.insights.pythLimitReached)));
+      const base = c ? { rating: u.insights.rating || null, name: u.name, official: isOfficial(u.name), ...(isTeam(u.name) ? { team: true } : {}), total: u.total, contribution: c.score, pythPosts: c.pythPosts, sampleSize: c.sampleSize, impressions: c.impressions, successful: c.successful, scope: c.scope || (u.insights && u.insights.pythScope) || 'recent' }
         : { name: u.name, total: u.total ?? null, contribution: null };
+      return { ...base, pending, partial };
     });
-    rows.sort((a, b) => {
-      if ((a.contribution === null) !== (b.contribution === null)) return a.contribution === null ? 1 : -1;
-      if (a.contribution !== null && b.contribution !== a.contribution) return b.contribution - a.contribution;
-      return (b.total || 0) - (a.total || 0);
-    });
+    const byPulse = (a, b) => {
+      const at = a.total === null || a.total === undefined ? -1 : a.total;
+      const bt = b.total === null || b.total === undefined ? -1 : b.total;
+      if (bt !== at) return bt - at;
+      return (b.contribution || 0) - (a.contribution || 0);
+    };
+    const community = rows.filter(u => !u.official && !u.team);
     return send(200, [
       ...rows.filter(u => u.official),
       ...rows.filter(u => u.team && !u.official).sort((a, b) => a.name.toLowerCase().localeCompare(b.name.toLowerCase())),
-      ...rows.filter(u => !u.official && !u.team).slice(0, 50)
+      ...community.filter(u => !u.pending).sort(byPulse).slice(0, 50),
+      ...community.filter(u => u.pending).sort(byPulse)
     ]);
   }
   if (url.pathname === '/api/avatar') {
@@ -1388,7 +1501,13 @@ const server = http.createServer(async (req, res) => {
 });
 loadPersisted().catch(e => console.error('persist: ' + e.message)).finally(() => {
   restoreProfilesFromArchives();
+  applyVerifiedHistories();
   for (const key of Object.keys(db)) db[key] = migrateEntry(db[key]);
+  applyVerifiedHistories();
   for (const [key, archive] of archives) if (archive && archive.profile) archive.profile = migrateEntry(archive.profile);
+  if (GROQ_API_KEY) {
+    for (const key of Object.keys(db)) if (ratingIncomplete(key)) rateAllPyth(key);
+  }
+  resumeSavedSearches();
   server.listen(PORT, () => { console.log('http://localhost:' + PORT); schedulePersist(); });
 });
