@@ -1291,7 +1291,7 @@ const server = http.createServer(async (req, res) => {
     const rows = Object.values(db).filter(u => u && u.name).map(u => {
       const c = u.insights && u.insights.contribution;
       return c ? { rating: u.insights.rating || null, name: u.name, official: isOfficial(u.name), total: u.total, contribution: c.score, pythPosts: c.pythPosts, sampleSize: c.sampleSize, impressions: c.impressions, successful: c.successful, scope: c.scope || (u.insights && u.insights.pythScope) || 'recent' }
-        : { name: u.name, total: u.total, contribution: null };
+        : { name: u.name, total: u.total ?? null, contribution: null };
     });
     rows.sort((a, b) => {
       if ((a.contribution === null) !== (b.contribution === null)) return a.contribution === null ? 1 : -1;
@@ -1314,6 +1314,8 @@ const server = http.createServer(async (req, res) => {
     if (count > 20) return send(429, { error: 'Too many requests. Try again later.' });
     try {
       const prof = await analyse(name);
+      // A leaderboard-only placeholder has no scorecard data; never show it as a result.
+      if (prof && prof.leaderboardOnly) return send(502, { error: 'X lookup service is temporarily out of credits or rate-limited. Please try again later.' });
       const pic = profileImageOf(prof);
       return send(200, { ...prof, profileImage: pic });
     } catch (e) {

@@ -1031,7 +1031,7 @@ async function loadBoard() {
         h('span', { class: 'rank' }, u.official ? h('span', { class: 'official-rank' }, h('img', { src: '/badges/official-pyth.svg', alt: '', width: '28', height: '28' }), h('span', { text: 'Official' })) : h('span', { class: 'medal ' + cls, text: has ? String(i + 1) : '–' })),
         h('span', { class: 'lb-user' },
           h('span', { class: 'lb-av', 'aria-hidden': 'true', text: initials(u.name) }),
-          h('span', { class: 'lb-name' }, '@' + u.name, h('small', { class: 'lb-pulse', text: 'Pulse ' + u.total }))
+          h('span', { class: 'lb-name' }, '@' + u.name, h('small', { class: 'lb-pulse', text: 'Pulse ' + (u.total === null || u.total === undefined ? '—' : u.total) }))
         ),
         h('span', { class: 'lb-metrics' },
           cell(u.pythPosts, u.scope === 'all' ? 'All-time Pyth' : 'Recent Pyth'),

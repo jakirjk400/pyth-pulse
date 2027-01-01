@@ -637,6 +637,202 @@
      "complete": true
     }
    }
+  },
+  "jiabtc": {
+   "at": 1798787293239,
+   "name": "jiabtc",
+   "displayName": "Jia",
+   "profileImage": "https://pbs.twimg.com/profile_images/1963980746244452352/5dUzzbRl_400x400.jpg",
+   "followers": 55729,
+   "posts": 153803,
+   "likes": 35,
+   "avgViews": 195,
+   "parts": {
+    "Content quality": 0,
+    "Engagement": 100,
+    "Reach": 72,
+    "Pyth loyalty": 0
+   },
+   "total": 0,
+   "badges": [],
+   "history": [
+    {
+     "date": "2027-01-01",
+     "total": 0
+    }
+   ],
+   "qualityBasis": "none",
+   "scoring": {
+    "quality": null,
+    "historicalPending": true,
+    "engagement": 100,
+    "recentShare": 0,
+    "recentCount": 10
+   },
+   "tips": [],
+   "top": [
+    {
+     "text": "Happy New Year Family 🖤🫂🖤 https://t.co/jmYs3fWKtY",
+     "likes": 271,
+     "id": "2138778689433436567",
+     "views": 2245,
+     "reposts": 30,
+     "replies": 179,
+     "quotes": 2,
+     "createdAt": "2026-12-31T23:25:50.000Z"
+    },
+    {
+     "text": "Good morning \n\nSmall contributions deserve simple payments too.\n\nImagine tipping someone for a helpful post, rewarding a developer for sharing useful code or sending a small thank-you to a community member.\n\nThese interactions shouldn't require complicated payment steps.\n\nThat's where I see an interesting opportunity for @HandlesLink.\n\nBy connecting familiar social handles with linked wallets, Handles can make sending funds feel more natural.\n\nOn Polygon, you can send using someone's @ and let them collect to a linked wallet later.\n\nIt's a small change in the payment experience but it opens up interesting possibilities for everyday Web3 interactions.\n\nMaybe the future of onchain payments isn't only about moving large amounts.\n\nIt's also about making small acts of appreciation easier.",
+     "likes": 82,
+     "id": "2138867045148323975",
+     "views": 628,
+     "reposts": 3,
+     "replies": 71,
+     "quotes": 0,
+     "createdAt": "2027-01-01T05:16:56.000Z"
+    },
+    {
+     "text": "Happy New Year 2027\n\nWishing you a year filled with happy moments, big wins and huge gains\n\nMay 2027 bring you lots of love, joy, happiness and new milestones together with Optimum\n\n@get_optimum @discordflash https://t.co/Ngoh2jm6Y5",
+     "likes": 69,
+     "id": "2138823146061124003",
+     "views": 741,
+     "reposts": 2,
+     "replies": 56,
+     "quotes": 0,
+     "createdAt": "2027-01-01T02:22:30.000Z"
+    }
+   ],
+   "insights": {
+    "sampleSize": 17,
+    "pythPosts": 0,
+    "pythShare": 0,
+    "avgViews": 195,
+    "avgInteractions": 63.2,
+    "avgEngagementRate": 11.9,
+    "repliesInSample": 7,
+    "firstPostAt": "2026-12-31T15:09:05.000Z",
+    "lastPostAt": "2027-01-01T07:02:23.000Z",
+    "spanDays": 0.7,
+    "postsPerWeek": null,
+    "topics": [],
+    "topReach": [
+     {
+      "text": "Happy New Year Family 🖤🫂🖤 https://t.co/jmYs3fWKtY",
+      "likes": 271,
+      "id": "2138778689433436567",
+      "views": 2245,
+      "reposts": 30,
+      "replies": 179,
+      "quotes": 2,
+      "createdAt": "2026-12-31T23:25:50.000Z"
+     },
+     {
+      "text": "Happy New Year 2027\n\nWishing you a year filled with happy moments, big wins and huge gains\n\nMay 2027 bring you lots of love, joy, happiness and new milestones together with Optimum\n\n@get_optimum @discordflash https://t.co/Ngoh2jm6Y5",
+      "likes": 69,
+      "id": "2138823146061124003",
+      "views": 741,
+      "reposts": 2,
+      "replies": 56,
+      "quotes": 0,
+      "createdAt": "2027-01-01T02:22:30.000Z"
+     },
+     {
+      "text": "Good night 😴\n\nHappy New Year! 🎊🎆 \n\nLet’s start the year off strong.💪 \n\nSee you tomorrow ✌️ cheers 🥂 https://t.co/Y6JfRcixxw",
+      "likes": 65,
+      "id": "2138806964008161587",
+      "views": 727,
+      "reposts": 4,
+      "replies": 43,
+      "quotes": 0,
+      "createdAt": "2027-01-01T01:18:11.000Z"
+     },
+     {
+      "text": "Good morning \n\nSmall contributions deserve simple payments too.\n\nImagine tipping someone for a helpful post, rewarding a developer for sharing useful code or sending a small thank-you to a community member.\n\nThese interactions shouldn't require complicated payment steps.\n\nThat's where I see an interesting opportunity for @HandlesLink.\n\nBy connecting familiar social handles with linked wallets, Handles can make sending funds feel more natural.\n\nOn Polygon, you can send using someone's @ and let them collect to a linked wallet later.\n\nIt's a small change in the payment experience but it opens up interesting possibilities for everyday Web3 interactions.\n\nMaybe the future of onchain payments isn't only about moving large amounts.\n\nIt's also about making small acts of appreciation easier.",
+      "likes": 82,
+      "id": "2138867045148323975",
+      "views": 628,
+      "reposts": 3,
+      "replies": 71,
+      "quotes": 0,
+      "createdAt": "2027-01-01T05:16:56.000Z"
+     },
+     {
+      "text": "my top 200 supporters on 𝕏\n\nluv you all ♥️ https://t.co/NdKkxW3wpw",
+      "likes": 55,
+      "id": "2138653676348572086",
+      "views": 531,
+      "reposts": 0,
+      "replies": 27,
+      "quotes": 0,
+      "createdAt": "2026-12-31T15:09:05.000Z"
+     }
+    ],
+    "topPyth": [],
+    "rankedBy": "views",
+    "contribution": {
+     "score": 0,
+     "pythPosts": 0,
+     "sampleSize": 153803,
+     "impressions": 0,
+     "avgImpressions": null,
+     "successful": 0,
+     "medianViews": 165,
+     "parts": {
+      "share": 0,
+      "impressions": 0,
+      "successful": 0
+     },
+     "scope": "all",
+     "complete": false
+    },
+    "badgeStats": {
+     "maxViews": 0,
+     "months": [],
+     "first": null
+    },
+    "pythScope": "all",
+    "pythComplete": false,
+    "searchPages": 0,
+    "totalPosts": 153803,
+    "pythFirstAt": null,
+    "pythLastAt": null,
+    "recentShareCount": 10
+   },
+   "official": false,
+   "scoringVersion": 3,
+   "badgeTiers": {}
+  },
+  "hopheycaptain": {
+   "name": "hopheycaptain",
+   "total": null,
+   "official": false,
+   "leaderboardOnly": true,
+   "refreshAt": 1,
+   "at": 0,
+   "insights": {
+    "pythScope": "all",
+    "pythPosts": 1,
+    "pythComplete": true,
+    "contribution": {
+     "score": 40,
+     "pythPosts": 1,
+     "sampleSize": 15830,
+     "impressions": 22512,
+     "successful": 1,
+     "scope": "all"
+    }
+   }
+  },
+  "that_defi_boy": {
+   "name": "that_defi_boy",
+   "total": null,
+   "official": false,
+   "leaderboardOnly": true,
+   "refreshAt": 1,
+   "at": 0,
+   "insights": {
+    "contribution": null
+   }
   }
  },
  "archives": {}
