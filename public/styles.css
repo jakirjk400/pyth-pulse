@@ -827,3 +827,8 @@ button { font: inherit; color: inherit; }
   -webkit-mask-image: linear-gradient(110deg, transparent 5%, #000 100%);
   mask-image: linear-gradient(110deg, transparent 5%, #000 100%);
 }
+
+/* Pyth Team */
+.official-label.team-label { color: #dfd2ff; background: rgba(147, 102, 249, .16); border-color: rgba(196, 176, 255, .45); }
+.official-rank.team-rank, .official-rank.team-rank > span { color: #c4b0ff; }
+.lb-section { padding: 10px 18px; color: #c4b0ff; font: 700 12px monospace; letter-spacing: .06em; text-transform: uppercase; background: rgba(147, 102, 249, .08); border-bottom: 1px solid rgba(196, 176, 255, .18); }

@@ -41,6 +41,12 @@ const BADGES = {
     "official": true,
     "tier": "Official"
   },
+  "Pyth Team": {
+    "desc": "A Pyth Network team member or core contributor, scored separately from the community.",
+    "logo": "/badges/pyth-team.svg",
+    "official": true,
+    "tier": "Team"
+  },
   "Gold Pyth": {
     "desc": "200+ all-time Pyth posts.",
     "logo": "/badges/gold-pyth.svg",
@@ -102,12 +108,12 @@ function earnedBadges(d) {
   const names = Object.keys(BADGES).filter(n => set.has(n));
   if (d.badgeTiers && d.badgeTiers.Spotlight === 'Gold' && set.has('Spotlight')) {
     names.splice(names.indexOf('Spotlight'), 1);
-    names.splice(names[0] === 'Official Pyth' ? 1 : 0, 0, 'Spotlight');
+    names.splice(names[0] === 'Official Pyth' || names[0] === 'Pyth Team' ? 1 : 0, 0, 'Spotlight');
   }
   return names;
 }
 function badgeNamesFor(d) {
-  return Object.keys(BADGES).filter(n => !BADGES[n].official || d.official);
+  return Object.keys(BADGES).filter(n => !BADGES[n].official || (n === 'Pyth Team' ? d.team : d.official && !d.team));
 }
 const LOCK_SVG = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="11" width="14" height="10" rx="2.2"/><path d="M8 11V7.5a4 4 0 0 1 8 0V11"/></svg>';
 function badgeEmblem(name, earned, size, d) {
@@ -129,7 +135,7 @@ function tier(t) {
   return 'Not started';
 }
 function noPythPosts(d) {
-  if (d.official || !d.insights) return false;
+  if (d.official || d.team || !d.insights) return false;
   const n = d.insights.contribution?.pythPosts ?? d.insights.pythPosts;
   return n !== undefined && n !== null && Number(n) === 0;
 }
@@ -274,7 +280,12 @@ function roundRect(ctx, x, y, w, h, r) {
 const CARD_ART = '/pyth-community-card.webp?v=pulse11';
 const ART_CREDIT = ''; // e.g. 'Art: community'
 
+function pinnedView(d) { return d && d.team ? { ...d, official: true } : d; }
+function pinnedLabel(d) { return d && d.team ? 'Pyth Team' : 'Official Pyth'; }
+function pinnedBadge(d) { return d && d.team ? '/badges/pyth-team.svg' : '/badges/official-pyth.svg'; }
+
 async function generateScoreCardBlob(d) {
+  d = pinnedView(d);
   try { await document.fonts.ready; } catch {}
   const W = 1080, H = 1080;
   const c = document.createElement('canvas');
@@ -439,7 +450,7 @@ async function generateScoreCardBlob(d) {
 
   // Leaderboard rank pill (top-right)
   const rank = d.official ? null : rankMap.get(String(d.name || '').toLowerCase());
-  const pillText = d.official ? 'OFFICIAL PYTH' : rank ? 'LEADERBOARD #' + rank : 'VERIFIED SIGNAL';
+  const pillText = d.official ? pinnedLabel(d).toUpperCase() : rank ? 'LEADERBOARD #' + rank : 'VERIFIED SIGNAL';
   ctx.font = '700 17px "JetBrains Mono", monospace';
   const pw = ctx.measureText(pillText).width + 40;
   roundRect(ctx, W - 78 - pw, 82, pw, 44, 22);
@@ -494,7 +505,7 @@ async function generateScoreCardBlob(d) {
 
   const total = Number(d.total) || 0;
   const resultLabel = resultTier(d);
-  const tLabel = d.official ? 'OFFICIAL PYTH' : resultLabel === 'Not started' ? 'NOT STARTED' : resultLabel.toUpperCase() + ' TIER';
+  const tLabel = d.official ? pinnedLabel(d).toUpperCase() : resultLabel === 'Not started' ? 'NOT STARTED' : resultLabel.toUpperCase() + ' TIER';
   ctx.font = '700 16px "JetBrains Mono", monospace';
   const tw = ctx.measureText(tLabel).width + 32;
   roundRect(ctx, tx, avY + 114, tw, 36, 18);
@@ -505,8 +516,8 @@ async function generateScoreCardBlob(d) {
   ctx.stroke();
   ctx.fillStyle = '#2ee8a5';
   ctx.fillText(tLabel, tx + 16, avY + 138);
-  if (d.official && badgeImgs['Official Pyth']) {
-    ctx.drawImage(badgeImgs['Official Pyth'], W - 78 - 136, avY + 4, 136, 136);
+  if (d.official && badgeImgs[pinnedLabel(d)]) {
+    ctx.drawImage(badgeImgs[pinnedLabel(d)], W - 78 - 136, avY + 4, 136, 136);
   }
 
   // 4. Centerpiece: Pulse Score Ring + 4 Pillar Bars
@@ -694,6 +705,7 @@ function cleanPost(t) {
 }
 
 function renderResult(d) {
+  d = pinnedView(d);
   const name = d.name;
   const hasDisplayName = !!(d.displayName && d.displayName.trim() && d.displayName.trim().toLowerCase() !== name.toLowerCase());
   const displayName = hasDisplayName ? d.displayName.trim() : '@' + name;
@@ -701,7 +713,7 @@ function renderResult(d) {
   const pfpUrl = hiResPfp(d.profileImage);
   const rank = d.official ? null : rankMap.get(String(name).toLowerCase());
   const shareUrl = location.origin + '/?u=' + encodeURIComponent(name);
-  const shareText = '@' + name + ' scored ' + total + '/100 (' + (d.official ? 'Official Pyth' : resultTier(d)) + ') on Pyth Pulse — check your Pyth community scorecard:';
+  const shareText = '@' + name + ' scored ' + total + '/100 (' + (d.official ? pinnedLabel(d) : resultTier(d)) + ') on Pyth Pulse — check your Pyth community scorecard:';
 
   // ---- Result Hero Card (Real X Profile Picture Only!) ----
   const bgLayer = pfpUrl
@@ -772,7 +784,7 @@ function renderResult(d) {
             h('div', { class: 'ph-handle-line' },
               h('a', { class: 'ph-handle', href: 'https://x.com/' + encodeURIComponent(name), target: '_blank', rel: 'noopener', text: hasDisplayName ? '@' + name : 'x.com/' + name }),
               d.official
-                ? h('span', { class: 'tier-badge official-label' }, h('img', { src: '/badges/official-pyth.svg', alt: '', width: '22', height: '22' }), 'Official Pyth')
+                ? h('span', { class: 'tier-badge official-label' + (d.team ? ' team-label' : '') }, h('img', { src: pinnedBadge(d), alt: '', width: '22', height: '22' }), pinnedLabel(d))
                 : h('span', { class: 'tier-badge', text: resultTier(d) }),
               rank ? h('span', { class: 'rank-badge', text: 'RANK #' + rank }) : null
             ),
@@ -814,7 +826,7 @@ function renderResult(d) {
   const breakdownPanel = h('section', { class: 'panel' },
     h('div', { class: 'panel-head' }, h('h3', { text: 'Score Breakdown' }), h('small', { text: 'Weighted 0–100 pillars' })),
     bars,
-    h('p', { class: 'score-note', text: d.official ? 'Official Pyth accounts receive a Pulse score of 100. Every original post counts as a Pyth post.' : 'Your Pulse and Contribution scores are built from all your Pyth posts and their quality. Accounts with fewer than 5 Pyth posts get a reduced Pulse, and with no Pyth posts both scores are 0.' })
+    h('p', { class: 'score-note', text: d.official ? (d.team ? 'Pyth Team accounts receive a Pulse score of 100 and are shown separately from the community ranking.' : 'Official Pyth accounts receive a Pulse score of 100. Every original post counts as a Pyth post.') : 'Your Pulse and Contribution scores are built from all your Pyth posts and their quality. Accounts with fewer than 5 Pyth posts get a reduced Pulse, and with no Pyth posts both scores are 0.' })
   );
 
   // ---- Badges & Tips Panel ----
@@ -847,9 +859,9 @@ function renderResult(d) {
   const tipsPanel = tipsEl ? h('section', { class: 'panel' },
     h('div', { class: 'panel-head' }, h('h3', { text: 'Growth Tips' })),
     tipsEl) : h('section', { class: 'panel' },
-      h('div', { class: 'panel-head' }, h('h3', { text: d.official ? 'Official Pyth' : 'Badge Progress' })),
-      d.official ? h('div', { class: 'official-summary' }, badgeEmblem('Official Pyth', true, 88, d),
-        h('p', { class: 'score-note', text: 'This official account is shown separately and is not ranked against community members.' })) :
+      h('div', { class: 'panel-head' }, h('h3', { text: d.official ? pinnedLabel(d) : 'Badge Progress' })),
+      d.official ? h('div', { class: 'official-summary' }, badgeEmblem(pinnedLabel(d), true, 88, d),
+        h('p', { class: 'score-note', text: (d.team ? 'This Pyth Team account is shown separately and is not ranked against community members.' : 'This official account is shown separately and is not ranked against community members.') })) :
       h('p', { class: 'score-note', text: earnedList.length + ' of ' + availableBadges.length + ' badges earned. See all badges below.' }));
 
   // ---- Pyth Contribution Insights ----
@@ -864,10 +876,10 @@ function renderResult(d) {
       ? (capped ? 'All-time Pyth posts (newest ' + fmt(ins.pythPosts) + '+ found)' : 'All-time Pyth posts')
       : 'Recent posts only';
     const shareNote = d.official
-      ? '100% · official Pyth posts'
+      ? (d.team ? '100% · Pyth Team' : '100% · official Pyth posts')
       : (ins.pythShare || 0) + '% of ' + fmt(ins.recentShareCount ?? ins.sampleSize) + ' recent own posts';
     const boxes = [
-      c.score !== undefined ? h('div', { class: 'ins-box is-hero' }, h('b', { text: String(c.score) }), h('span', { text: 'Pyth Contribution' }), h('small', { text: d.official ? 'Official · not ranked' : 'Leaderboard ranking score' })) : null,
+      c.score !== undefined ? h('div', { class: 'ins-box is-hero' }, h('b', { text: String(c.score) }), h('span', { text: 'Pyth Contribution' }), h('small', { text: d.official ? (d.team ? 'Pyth Team · not ranked' : 'Official · not ranked') : 'Leaderboard ranking score' })) : null,
       h('div', { class: 'ins-box' }, h('b', { text: fmt(ins.pythPosts) + (capped ? '+' : '') }), h('span', { text: allTime ? 'All-time Pyth Posts' : 'Recent Pyth Posts' }), h('small', { text: shareNote }),
         (capped || !allTime) && !ins.pythLimitReached
           ? h('small', { class: 'count-pending', role: 'status', text: 'Still counting older posts — check back in a few minutes' })
@@ -882,7 +894,7 @@ function renderResult(d) {
     insightsPanel = h('section', { class: 'panel wide' },
       h('div', { class: 'panel-head' },
         h('h3', { text: 'Pyth Contribution Insights' }),
-        h('small', { text: (d.official ? 'Official Pyth account' : scopeNote) + (d.official ? ' · based on profile post count' : allTime && ins.pythFirstAt && ins.pythLastAt ? ' · ' + fmtDate(ins.pythFirstAt) + ' – ' + fmtDate(ins.pythLastAt) : (!allTime && ins.firstPostAt && ins.lastPostAt ? ' · ' + fmtDate(ins.firstPostAt) + ' – ' + fmtDate(ins.lastPostAt) : '')) })
+        h('small', { text: (d.official ? (d.team ? 'Pyth Team account' : 'Official Pyth account') : scopeNote) + (d.official ? (!d.team || d.insights.recentMetrics ? ' · based on profile post count' : '') : allTime && ins.pythFirstAt && ins.pythLastAt ? ' · ' + fmtDate(ins.pythFirstAt) + ' – ' + fmtDate(ins.pythLastAt) : (!allTime && ins.firstPostAt && ins.lastPostAt ? ' · ' + fmtDate(ins.firstPostAt) + ' – ' + fmtDate(ins.lastPostAt) : '')) })
       ),
       h('div', { class: 'ins-grid' }, boxes),
       tags
@@ -1009,11 +1021,15 @@ async function loadBoard() {
       board.replaceChildren(h('div', { class: 'lb-empty', text: 'No accounts checked yet. Search an X handle above to claim #1.' }));
       return;
     }
-    const communityRows = rows.filter(u => !u.official);
+    const communityRows = rows.filter(u => !u.official && !u.team);
+    const teamRows = rows.filter(u => u.team && !u.official);
     if (stat) stat.textContent = communityRows.length + (communityRows.length === 1 ? ' community account' : ' community accounts');
     board.replaceChildren();
     let pendingHeader = false;
-    [...rows.filter(u => u.official), ...communityRows].forEach(u => {
+    const teamRowsView = teamRows.map(pinnedView);
+    [...rows.filter(u => u.official), ...teamRowsView, ...communityRows].forEach(u => {
+      if (u.team && u === teamRowsView[0]) board.append(h('div', { class: 'lb-section', role: 'row', text: 'Pyth Team · pinned, not ranked' }));
+      if (teamRows.length && u === communityRows[0]) board.append(h('div', { class: 'lb-section', role: 'row', text: 'Community ranking' }));
       const i = communityRows.indexOf(u);
       const has = u.contribution !== null && u.contribution !== undefined;
       if (has && !u.official) rankMap.set(String(u.name).toLowerCase(), i + 1);
@@ -1028,14 +1044,14 @@ async function loadBoard() {
         'aria-label': 'View scorecard for @' + u.name,
         onclick: () => check(u.name)
       },
-        h('span', { class: 'rank' }, u.official ? h('span', { class: 'official-rank' }, h('img', { src: '/badges/official-pyth.svg', alt: '', width: '28', height: '28' }), h('span', { text: 'Official' })) : h('span', { class: 'medal ' + cls, text: has ? String(i + 1) : '–' })),
+        h('span', { class: 'rank' }, u.official ? h('span', { class: 'official-rank' + (u.team ? ' team-rank' : '') }, h('img', { src: pinnedBadge(u), alt: '', width: '28', height: '28' }), h('span', { text: u.team ? 'Team' : 'Official' })) : h('span', { class: 'medal ' + cls, text: has ? String(i + 1) : '–' })),
         h('span', { class: 'lb-user' },
           h('span', { class: 'lb-av', 'aria-hidden': 'true', text: initials(u.name) }),
           h('span', { class: 'lb-name' }, '@' + u.name, h('small', { class: 'lb-pulse', text: 'Pulse ' + (u.total === null || u.total === undefined ? '—' : u.total) }))
         ),
         h('span', { class: 'lb-metrics' },
           cell(u.pythPosts, u.scope === 'all' ? 'All-time Pyth' : 'Recent Pyth'),
-          cell(u.impressions, u.official ? 'Recent Views' : 'Impressions'),
+          cell(u.impressions, u.official && !u.team ? 'Recent Views' : 'Impressions'),
           cell(u.successful, 'Successful')
         ),
         h('span', { class: 'lb-score' + (has ? '' : ' na') }, has ? String(u.contribution) : '—')

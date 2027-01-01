@@ -9,6 +9,11 @@ const clamp = n => Math.max(0, Math.min(100, Math.round(Number(n) || 0)));
 // Official Pyth accounts are scored separately and do not compete for community ranks.
 const OFFICIAL_PYTH = new Set(['pythnetwork']);
 const isOfficial = name => OFFICIAL_PYTH.has(String(name || '').toLowerCase());
+// Edit pyth-team.json to add or remove Pyth team members.
+const normHandle = name => String(name || '').trim().replace(/^@/, '').toLowerCase();
+const PYTH_TEAM = new Set(require('./pyth-team.json').handles.map(normHandle).filter(Boolean));
+const isTeam = name => !isOfficial(name) && PYTH_TEAM.has(normHandle(name));
+const isPinned = name => isOfficial(name) || isTeam(name);
 
 // Reach (20% of Pulse): half followers and half average views on the account's own recent posts.
 // Both use a log scale: followers 10 -> 0, 50,000 -> 100; average views 10 -> 0, 10,000 -> 100.
@@ -82,7 +87,7 @@ function finalizeScore(e) {
   const ins = e.insights || {};
   const c = ins.contribution || {};
   const raw = e.scoring || {};
-  const official = isOfficial(e.name);
+  const official = isPinned(e.name);
   const count = Number(c.pythPosts ?? ins.pythPosts ?? 0) || 0;
   const recentShare = bound((Number(raw.recentShare) || 0) * 100) / 100;
   const volume = volumeScore(count);
@@ -131,7 +136,8 @@ function finalizeScore(e) {
     total = clamp(activityFactor(count) * combined);
   }
   e.total = total;
-  e.official = official;
+  e.official = isOfficial(e.name);
+  if (isTeam(e.name)) e.team = true; else delete e.team;
   e.scoringVersion = 4;
   if (e.insights) {
     ins.pythShare = official ? 100 : Math.round(recentShare * 1000) / 10;
@@ -145,7 +151,8 @@ function finalizeScore(e) {
   const impressions = Number(c.impressions) || 0;
   const badges = [];
   const add = (name, yes) => { if (yes) badges.push(name); };
-  add('Official Pyth', official);
+  add('Official Pyth', isOfficial(e.name));
+  add('Pyth Team', isTeam(e.name));
   if (count > 0 || official) {
     add('Gold Pyth', count >= 200);
     add('Silver Pyth', count >= 100);
@@ -170,13 +177,46 @@ function finalizeScore(e) {
 }
 
 // Upgrade saved results from the previous scoring without losing history or paying for extra lookups.
+// Bring any saved team account up to the Pyth Team tier without fetching or rating posts again.
+function convertTeamEntry(e) {
+  const next = structuredClone(e);
+  for (const f of ['leaderboardOnly', 'updating', 'ratingPending', 'refreshAt', 'sorsaScore']) delete next[f];
+  next.parts = next.parts || {};
+  next.scoring = next.scoring || {};
+  next.insights = next.insights || {};
+  const ins = next.insights;
+  ins.contribution = ins.contribution || { impressions: 0, successful: 0, sampleSize: 0 };
+  const c = ins.contribution;
+  // Keep the Pyth post metrics already collected for this account.
+  if (c.pythPosts === undefined) c.pythPosts = Number(ins.pythPosts || next.posts || 0);
+  ins.pythPosts = c.pythPosts;
+  ins.pythScope = 'all';
+  ins.pythComplete = true;
+  delete ins.pythLimitReached;
+  c.scope = 'all';
+  c.complete = true;
+  if (!next.at) next.at = Date.now();
+  return finalizeScore(next);
+}
 function migrateEntry(e) {
+  if (e && typeof e === 'object' && isTeam(e.name)) {
+    if (e.team && !e.official && !e.leaderboardOnly && e.total === 100 && isFull(e) && Array.isArray(e.badges) && e.badges.includes('Pyth Team')) return e;
+    return convertTeamEntry(e);
+  }
+  if (e && typeof e === 'object' && e.team) {
+    // Removed from the team list: return to community scoring.
+    const next = structuredClone(e);
+    delete next.team;
+    next.refreshAt = 1;
+    if (next.parts && next.insights) return finalizeScore(next);
+    return next;
+  }
   if (!e || typeof e !== 'object' || !e.parts) return e;
   if (e.scoringVersion === 4 && !('sorsaScore' in e)) return e;
   if ((e.scoringVersion === 2 || e.scoringVersion === 3) && e.scoring && !('sorsaScore' in e)) {
     const next = structuredClone(e);
     // Keep official accounts exactly as they were before this scoring change.
-    if (isOfficial(e.name)) {
+    if (isPinned(e.name)) {
       next.scoringVersion = 4;
       return next;
     }
@@ -188,7 +228,7 @@ function migrateEntry(e) {
   const archive = typeof archives !== 'undefined' ? archives.get(key) : null;
   let avg = e.avgViews;
   if (avg === undefined || avg === null) {
-    if (archive && Array.isArray(archive.posts) && archive.posts.length && !isOfficial(e.name)) {
+    if (archive && Array.isArray(archive.posts) && archive.posts.length && !isPinned(e.name)) {
       const recent = [...archive.posts].sort((x, y) => (Date.parse(y.created_at || '') || 0) - (Date.parse(x.created_at || '') || 0)).slice(0, 20);
       avg = ownRecentAverage(recent, [e.name]);
     }
@@ -206,10 +246,10 @@ function migrateEntry(e) {
     next.insights.avgViews = next.avgViews;
     const top = next.insights.topPyth || [];
     const fallback = top.map(t => ({ view_count: t.views, created_at: t.createdAt }));
-    next.insights.badgeStats = pythStats(archive && Array.isArray(archive.posts) && !isOfficial(e.name) ? archive.posts : fallback);
+    next.insights.badgeStats = pythStats(archive && Array.isArray(archive.posts) && !isPinned(e.name) ? archive.posts : fallback);
     if (!next.insights.badgeStats.first) next.insights.badgeStats.first = next.insights.pythFirstAt || null;
   }
-  if (isOfficial(e.name)) {
+  if (isPinned(e.name)) {
     const count = Math.max(Number(next.posts) || 0, 0);
     if (next.insights) {
       next.insights.pythPosts = count;
@@ -366,7 +406,7 @@ function collectedPythPosts(key, entry) {
 
 // Recompute saved raw inputs for an entry from its collected Pyth posts and cached ratings.
 function applyAllPythMetrics(e) {
-  if (!e || isOfficial(e.name) || !e.insights) return e;
+  if (!e || isPinned(e.name) || !e.insights) return e;
   const key = String(e.name || '').toLowerCase();
   e.scoring = e.scoring || {};
   const count = Number(e.insights.contribution?.pythPosts ?? e.insights.pythPosts ?? 0) || 0;
@@ -403,7 +443,7 @@ function rateAllPyth(key, budgetMs = Infinity) {
   if (ratingJobs.has(key)) return ratingJobs.get(key);
   const job = (async () => {
     const started = Date.now();
-    if (!GROQ_API_KEY || isOfficial(key)) return;
+    if (!GROQ_API_KEY || isPinned(key)) return;
     let misses = 0;
     while (true) {
       const posts = qualitySample(collectedPythPosts(key) || []);
@@ -426,7 +466,7 @@ function rateAllPyth(key, budgetMs = Infinity) {
   return job;
 }
 function ratingIncomplete(key) {
-  if (isOfficial(key)) return false;
+  if (isPinned(key)) return false;
   const posts = qualitySample(collectedPythPosts(key) || []);
   const ratings = ratingsFor(key);
   return posts.some(t => postId(t) && ratings[postId(t)] === undefined);
@@ -434,7 +474,7 @@ function ratingIncomplete(key) {
 // Update the stored result after new ratings arrive, without any Weir calls.
 function refreshRatedEntry(key) {
   const cur = db[key];
-  if (!cur || !cur.parts || isOfficial(key)) return;
+  if (!cur || !cur.parts || isPinned(key)) return;
   const next = structuredClone(cur);
   applyAllPythMetrics(next);
   finalizeScore(next);
@@ -492,7 +532,9 @@ function analyse(name) {
 }
 
 async function analyseNow(name) {
-  const key = name.toLowerCase(), old = db[key];
+  const key = name.toLowerCase();
+  if (db[key] && (isTeam(name) || db[key].team)) db[key] = migrateEntry(db[key]);
+  const old = db[key];
   // Complete results last 24h; partial results and interrupted refreshes last 15 minutes.
   const short = old && ((isPartialEntry(old) && !old.insights.pythLimitReached) || old.updating);
   const since = old && (old.refreshAt || old.at);
@@ -503,7 +545,7 @@ async function analyseNow(name) {
 
   // Re-check: continue from the saved cursor and posts, without paying for the profile again.
   const pending = searches.get(key);
-  if (pending && old) {
+  if (pending && old && !isTeam(name)) {
     enqueueSearch(pending);
     const kept = { ...old, updating: true, refreshAt: Date.now() };
     db[key] = kept;
@@ -517,7 +559,7 @@ async function analyseNow(name) {
   } catch (e) {
     if (!old) throw e;
     // Keep the earlier result if the refresh itself cannot load the profile.
-    if (WEIR_API_KEY && !isOfficial(name) && !/not found/i.test(e.message)) {
+    if (WEIR_API_KEY && !isPinned(name) && !/not found/i.test(e.message)) {
       const st = createSearch(name, old, []);
       searchPublish(st);
       enqueueSearch(st);
@@ -536,7 +578,7 @@ async function analyseNow(name) {
   const rate = posts.reduce((a, t) => a + ((t.likes_count || 0) + (t.reply_count || 0) + (t.retweet_count || 0)) / Math.max(t.view_count || 0, 1), 0) / n;
   const pyth = posts.filter(t => /\bpyth/i.test(t.full_text || '')).length / n;
   // Pyth Content Quality: rate only this account's own Pyth posts.
-  const isOfficialAccount = isOfficial(name) || isOfficial(user.username);
+  const isOfficialAccount = isPinned(name) || isPinned(user.username);
   const ownRecent = posts.filter(t => isOwnPost(t, [name, user.username]));
   const pythOnly = isOfficialAccount ? ownRecent : ownRecent.filter(t => /\bpyth/i.test(t.full_text || ''));
   const qualityBasis = pythOnly.length ? 'pyth' : 'none';
@@ -545,7 +587,7 @@ async function analyseNow(name) {
   // Weir's replies timeline can include other people's posts; reach uses only this account's own posts.
   const averageViews = ownRecentAverage(posts, [name, user.username]);
   const ownPosts = posts.filter(t => isOwnPost(t, [name, user.username]));
-  const official = isOfficial(name) || isOfficial(user.username);
+  const official = isPinned(name) || isPinned(user.username);
 
   // Scoring formula: change the weights to suit your community
   const parts = {
@@ -591,6 +633,19 @@ async function analyseNow(name) {
     entry.insights = ins;
     entry.top = [...ownPosts].sort((x, y) => (y.likes_count || 0) - (x.likes_count || 0)).slice(0, 3)
       .map(t => ({ text: t.full_text, likes: t.likes_count || 0, ...postInfo(t) }));
+    if (isTeam(entry.name) && old && old.insights && !old.leaderboardOnly && !ownPosts.length) {
+      // Keep previously collected post details when refreshing a team profile.
+      const prev = old.insights;
+      for (const f of ['topPyth', 'topReach', 'topics', 'badgeStats']) if (prev[f]) entry.insights[f] = structuredClone(prev[f]);
+      if (Array.isArray(old.top) && old.top.length) entry.top = structuredClone(old.top);
+      if (prev.contribution) {
+        for (const f of ['impressions', 'successful']) entry.insights.contribution[f] = prev.contribution[f] || 0;
+      }
+      if (entry.avgViews === null) { entry.avgViews = old.avgViews ?? null; entry.insights.avgViews = entry.avgViews; }
+      if (!entry.likes && old.likes) entry.likes = old.likes;
+      entry.scoring = { ...entry.scoring, ...structuredClone(old.scoring || {}) };
+      if (old.qualityBasis) entry.qualityBasis = old.qualityBasis;
+    }
     return storeResult(key, finalizeScore(entry), false);
   }
   entry.insights.badgeStats = pythStats(ownPosts.filter(t => PYTH_RE.test(t.full_text || '')));
@@ -652,7 +707,8 @@ async function loadProfile(name) {
   if (!WEIR_API_KEY) throw new Error('X lookup service is not configured.');
   try {
     const prof = await weir('/v1/x/users/' + encodeURIComponent(name));
-    const tl = await weir('/v1/x/users/' + encodeURIComponent(name) + '/replies?limit=20');
+    // Team scores are fixed, so a team check only needs the profile (fewer credits).
+    const tl = isTeam(name) ? { data: [] } : await weir('/v1/x/users/' + encodeURIComponent(name) + '/replies?limit=20');
     const u = prof.data || {};
     const user = {
       username: u.username || name, name: u.name || null, followers_count: u.followersCount || 0,
@@ -813,6 +869,7 @@ async function runSearchPages(st, background) {
 const bgQueue = [];
 let bgWorker = null;
 function enqueueSearch(st) {
+  if (st && isTeam(st.key)) return;
   if (!st || st.done || !WEIR_API_KEY) return;
   if (!bgQueue.includes(st.key)) bgQueue.push(st.key);
   if (!bgWorker) {
@@ -1113,7 +1170,7 @@ for (const [key, archive] of archives) {
 for (const key of Object.keys(db)) db[key] = migrateEntry(db[key]);
 for (const key of Object.keys(db)) {
   const e = db[key];
-  if (!e || !e.parts || isOfficial(key)) continue;
+  if (!e || !e.parts || isPinned(key)) continue;
   if (e.scoringVersion !== 4 || e.scoring?.pythEngagement === undefined) {
     const next = structuredClone(e);
     applyAllPythMetrics(next);
@@ -1290,7 +1347,7 @@ const server = http.createServer(async (req, res) => {
   if (url.pathname === '/api/leaderboard') {
     const rows = Object.values(db).filter(u => u && u.name).map(u => {
       const c = u.insights && u.insights.contribution;
-      return c ? { rating: u.insights.rating || null, name: u.name, official: isOfficial(u.name), total: u.total, contribution: c.score, pythPosts: c.pythPosts, sampleSize: c.sampleSize, impressions: c.impressions, successful: c.successful, scope: c.scope || (u.insights && u.insights.pythScope) || 'recent' }
+      return c ? { rating: u.insights.rating || null, name: u.name, official: isOfficial(u.name), ...(isTeam(u.name) ? { team: true } : {}), total: u.total, contribution: c.score, pythPosts: c.pythPosts, sampleSize: c.sampleSize, impressions: c.impressions, successful: c.successful, scope: c.scope || (u.insights && u.insights.pythScope) || 'recent' }
         : { name: u.name, total: u.total ?? null, contribution: null };
     });
     rows.sort((a, b) => {
@@ -1298,7 +1355,11 @@ const server = http.createServer(async (req, res) => {
       if (a.contribution !== null && b.contribution !== a.contribution) return b.contribution - a.contribution;
       return (b.total || 0) - (a.total || 0);
     });
-    return send(200, [...rows.filter(u => u.official), ...rows.filter(u => !u.official).slice(0, 50)]);
+    return send(200, [
+      ...rows.filter(u => u.official),
+      ...rows.filter(u => u.team && !u.official).sort((a, b) => a.name.toLowerCase().localeCompare(b.name.toLowerCase())),
+      ...rows.filter(u => !u.official && !u.team).slice(0, 50)
+    ]);
   }
   if (url.pathname === '/api/avatar') {
     return send(410, { error: 'AI avatar generation has been disabled.' });
@@ -1327,5 +1388,7 @@ const server = http.createServer(async (req, res) => {
 });
 loadPersisted().catch(e => console.error('persist: ' + e.message)).finally(() => {
   restoreProfilesFromArchives();
+  for (const key of Object.keys(db)) db[key] = migrateEntry(db[key]);
+  for (const [key, archive] of archives) if (archive && archive.profile) archive.profile = migrateEntry(archive.profile);
   server.listen(PORT, () => { console.log('http://localhost:' + PORT); schedulePersist(); });
 });
