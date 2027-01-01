@@ -811,3 +811,5 @@ button { font: inherit; color: inherit; }
   .badges-panel .badge-tile .emblem { width: 40px; height: 40px; }
   .badges-panel .badge-tile .badge-name { font-size: 12.5px; }
 }
+
+.no-pyth-note { margin: 16px 0; padding: 16px 20px; border: 1px solid rgba(196, 176, 255, .35); border-radius: 14px; background: rgba(147, 102, 249, .12); color: #e6dafe; font-size: 14px; line-height: 1.5; }

@@ -39,11 +39,26 @@ function communityTop(x) {
   x = bound(x);
   return x <= 78 ? x : 78 + (x - 78) * 0.65;
 }
+// Gate both final scores by the number of Pyth posts.
+// 0 posts = 0, 1 post = 0.14, 10 posts = 0.90, 15 or more = 1.
+const ACTIVITY_POINTS = [[0, 0], [1, 0.14], [2, 0.30], [3, 0.45], [5, 0.68], [10, 0.90], [15, 1]];
+function activityFactor(count) {
+  const n = Math.max(0, Number(count) || 0);
+  for (let i = 1; i < ACTIVITY_POINTS.length; i++) {
+    const [x1, y1] = ACTIVITY_POINTS[i];
+    if (n <= x1) {
+      const [x0, y0] = ACTIVITY_POINTS[i - 1];
+      return y0 + (y1 - y0) * (n - x0) / (x1 - x0);
+    }
+  }
+  return 1;
+}
 function contributionValues(count, impressions, successful) {
   if (!count) return { score: 0, parts: { share: 0, impressions: 0, successful: 0 } };
   const volume = volumeScore(count);
-  const imp = bound(100 * Math.log1p(Math.max(0, Number(impressions) || 0)) / Math.log1p(20000));
-  const suc = bound(100 * Math.sqrt(Math.max(0, Number(successful) || 0) / 10));
+  const f = activityFactor(count);
+  const imp = f * bound(100 * Math.log1p(Math.max(0, Number(impressions) || 0)) / Math.log1p(20000));
+  const suc = f * bound(100 * Math.sqrt(Math.max(0, Number(successful) || 0) / 10));
   const raw = volume * 0.40 + imp * 0.35 + suc * 0.25;
   // A gentle curve helps smaller active contributors.
   const curved = 100 * Math.pow(raw / 100, 0.85);
@@ -81,7 +96,18 @@ function finalizeScore(e) {
   const recentShare = bound((Number(raw.recentShare) || 0) * 100) / 100;
   const volume = volumeScore(count);
   const loyalty = official ? 100 : count ? clamp(volume + (100 - volume) * 0.4 * Math.sqrt(recentShare)) : 0;
-  const quality = raw.quality === null || raw.quality === undefined ? null : clamp(100 * Math.pow(bound(raw.quality) / 100, 0.8));
+  let quality = raw.quality === null || raw.quality === undefined ? null : clamp(100 * Math.pow(bound(raw.quality) / 100, 0.8));
+  if (!official) {
+    if (!count) {
+      quality = 0;
+      e.qualityBasis = 'none';
+      e.tips = [];
+    } else if (e.qualityBasis !== 'pyth') {
+      // Never use a rating of unrelated posts. Historical Pyth posts are rated after searching.
+      quality = null;
+      e.tips = [];
+    }
+  }
   const engagement = clamp(100 * Math.pow(bound(raw.engagement) / 100, 0.65));
   e.parts = {
     'Content quality': quality,
@@ -99,17 +125,16 @@ function finalizeScore(e) {
   const base = pulseTotal(e.parts);
   let total;
   if (official) total = 100;
+  else if (!count) total = 0;
   else {
     const contributionScore = ins.contribution ? c.score : 0;
     const lifted = 100 * Math.pow(bound(base) / 100, 0.75);
     const combined = communityTop(Math.max(lifted * 0.65 + contributionScore * 0.35, contributionScore));
-    const low = Math.min(28, 12 + base * 0.2);
-    const activity = count ? Math.min(1, Math.pow(count / 8, 0.8)) : 0;
-    total = clamp(low + (combined - low) * activity);
+    total = clamp(activityFactor(count) * combined);
   }
   e.total = total;
   e.official = official;
-  e.scoringVersion = 2;
+  e.scoringVersion = 3;
   if (e.insights) {
     ins.pythShare = official ? 100 : Math.round(recentShare * 1000) / 10;
     ins.recentShareCount = raw.recentCount ?? ins.recentShareCount ?? ins.sampleSize ?? 0;
@@ -149,7 +174,16 @@ function finalizeScore(e) {
 // Upgrade saved results from the previous scoring without losing history or paying for extra lookups.
 function migrateEntry(e) {
   if (!e || typeof e !== 'object' || !e.parts) return e;
-  if (e.scoringVersion === 2 && !('sorsaScore' in e)) return e;
+  if (e.scoringVersion === 3 && !('sorsaScore' in e)) return e;
+  if (e.scoringVersion === 2 && e.scoring && !('sorsaScore' in e)) {
+    const next = structuredClone(e);
+    // Keep official accounts exactly as they were before this scoring change.
+    if (isOfficial(e.name)) {
+      next.scoringVersion = 3;
+      return next;
+    }
+    return finalizeScore(next);
+  }
   const next = structuredClone(e);
   const key = String(e.name || '').toLowerCase();
   const archive = typeof archives !== 'undefined' ? archives.get(key) : null;
@@ -300,13 +334,12 @@ async function analyseNow(name) {
   const likes = posts.reduce((a, t) => a + (t.likes_count || 0), 0) / n;
   const rate = posts.reduce((a, t) => a + ((t.likes_count || 0) + (t.reply_count || 0) + (t.retweet_count || 0)) / Math.max(t.view_count || 0, 1), 0) / n;
   const pyth = posts.filter(t => /\bpyth/i.test(t.full_text || '')).length / n;
-  // Pyth Content Quality: rate the account's Pyth-related posts; fall back to all recent posts if there are none.
+  // Pyth Content Quality: rate only this account's own Pyth posts.
   const isOfficialAccount = isOfficial(name) || isOfficial(user.username);
   const ownRecent = posts.filter(t => isOwnPost(t, [name, user.username]));
   const pythOnly = isOfficialAccount ? ownRecent : ownRecent.filter(t => /\bpyth/i.test(t.full_text || ''));
-  const qualityBasis = pythOnly.length ? 'pyth' : 'all';
-  const qualityPosts = pythOnly.length ? pythOnly : ownRecent;
-  const ai = qualityPosts.length ? await judge(qualityPosts.map(t => t.full_text || '')) : null;
+  const qualityBasis = pythOnly.length ? 'pyth' : 'none';
+  const ai = pythOnly.length ? await judge(pythOnly.map(t => t.full_text || '')) : null;
   // Weir's replies timeline can include other people's posts; reach uses only this account's own posts.
   const averageViews = ownRecentAverage(posts, [name, user.username]);
   const ownPosts = posts.filter(t => isOwnPost(t, [name, user.username]));
@@ -329,7 +362,7 @@ async function analyseNow(name) {
     // Profile picture from the Weir profile response (no extra calls)
     profileImage: safeProfileImage(user.profile_image_url || user.profile_image_url_https || (old && old.profileImage) || ''), followers: user.followers_count || 0,
     posts: user.tweets_count || 0, likes: Math.round(likes), avgViews: averageViews === null ? null : Math.round(averageViews), parts, total, badges, history, qualityBasis,
-    scoring: { quality: parts['Content quality'], engagement: parts.Engagement, recentShare: ownPosts.length ? pythOnly.length / ownPosts.length : 0, recentCount: ownPosts.length },
+    scoring: { quality: parts['Content quality'], historicalPending: !isOfficialAccount && !pythOnly.length, engagement: parts.Engagement, recentShare: ownPosts.length ? pythOnly.length / ownPosts.length : 0, recentCount: ownPosts.length },
     tips: ai && Array.isArray(ai.tips) ? ai.tips.slice(0, 3) : [],
     top: [...posts].sort((a, b) => (b.likes_count || 0) - (a.likes_count || 0)).slice(0, 3)
       .map(t => ({ text: t.full_text, likes: t.likes_count || 0, ...postInfo(t) })),
@@ -367,6 +400,7 @@ async function analyseNow(name) {
   }
   const st = createSearch(name, entry, posts);
   await runSearchPages(st, false);
+  await rateHistoricalPyth(st);
   return publishSearch(st, !!st.error && !isTransient(st.error));
 }
 
@@ -583,6 +617,7 @@ function enqueueSearch(st) {
         try {
           if (job && !job.done) {
             const ok = await runSearchPages(job, true);
+            await rateHistoricalPyth(job);
             if (!ok) publishSearch(job, true);
             else if (job.done && searches.get(key) === job) publishSearch(job);
           }
@@ -618,6 +653,24 @@ function searchPosts(st) {
     }
   }
   return [...all.values()];
+}
+
+// If recent posts had no Pyth mentions, rate older Pyth posts found by the history search.
+async function rateHistoricalPyth(st) {
+  const c = st.candidate;
+  if (!c.scoring || !c.scoring.historicalPending && c.qualityBasis !== 'all' && c.qualityBasis !== 'none') return;
+  if (!c.scoring || isOfficial(c.name)) return;
+  if (c.qualityBasis === 'pyth') return;
+  if (st.historicalRated) return;
+  const all = searchPosts(st);
+  if (!all.length) return;
+  st.historicalRated = true;
+  const latest = [...all].sort((a, b) => (Date.parse(b.created_at || '') || 0) - (Date.parse(a.created_at || '') || 0)).slice(0, 15);
+  const ai = await judge(latest.map(t => t.full_text || ''));
+  c.scoring.quality = ai ? clamp(ai.quality) : null;
+  c.scoring.historicalPending = false;
+  c.qualityBasis = 'pyth';
+  c.tips = ai && Array.isArray(ai.tips) ? ai.tips.slice(0, 3) : [];
 }
 
 function publishSearch(st, stopped = false) {
@@ -870,6 +923,9 @@ http.createServer(async (req, res) => {
     res.writeHead(code, { 'Content-Type': type + '; charset=utf-8', 'Cache-Control': 'no-store' });
     res.end(type === 'application/json' ? JSON.stringify(data) : data);
   };
+  if (url.pathname === '/api/leaderboard' || url.pathname === '/api/profile') {
+    for (const key of Object.keys(db)) db[key] = migrateEntry(db[key]);
+  }
   if (url.pathname === '/api/leaderboard') {
     const rows = Object.values(db).filter(u => u && u.name).map(u => {
       const c = u.insights && u.insights.contribution;

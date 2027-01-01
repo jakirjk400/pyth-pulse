@@ -28,7 +28,7 @@ const ICONS = {
 };
 
 const CATS = {
-  'Content quality': { w: 35, label: 'Pyth Content Quality', desc: "AI rating of the account's recent Pyth posts for originality, accuracy and usefulness. If the account has no Pyth posts, all recent original posts are rated instead." },
+  'Content quality': { w: 35, label: 'Pyth Content Quality', desc: "AI rating of only the account's Pyth posts for originality, accuracy and usefulness. No Pyth posts means a score of 0." },
   'Engagement': { w: 25, desc: 'Likes, replies and reposts relative to views on recent posts, on a gentle curve.' },
   'Reach': { w: 20, desc: "Average of two log-scaled measures: followers (10 or fewer = 0, 50,000+ = 100) and average views on the account's own recent posts (10 or fewer = 0, 10,000+ = 100)." },
   'Pyth loyalty': { w: 20, label: 'Pyth Loyalty', desc: 'Based on all-time Pyth posts (50 = 80, 200+ = 100), with extra credit for recent posts about Pyth.' }
@@ -125,7 +125,16 @@ function tier(t) {
   if (t >= 70) return 'Strong';
   if (t >= 55) return 'Solid';
   if (t >= 40) return 'Growing';
-  return 'Early stage';
+  if (t >= 10) return 'Early stage';
+  return 'Not started';
+}
+function noPythPosts(d) {
+  if (d.official || !d.insights) return false;
+  const n = d.insights.contribution?.pythPosts ?? d.insights.pythPosts;
+  return n !== undefined && n !== null && Number(n) === 0;
+}
+function resultTier(d) {
+  return noPythPosts(d) ? 'Not started' : tier(Number(d.total) || 0);
 }
 function timeAgo(ts) {
   if (!ts) return '';
@@ -386,7 +395,8 @@ async function generateScoreCardBlob(d) {
   }
 
   const total = Number(d.total) || 0;
-  const tLabel = d.official ? 'OFFICIAL PYTH' : tier(total).toUpperCase() + ' TIER';
+  const resultLabel = resultTier(d);
+  const tLabel = d.official ? 'OFFICIAL PYTH' : resultLabel === 'Not started' ? 'NOT STARTED' : resultLabel.toUpperCase() + ' TIER';
   ctx.font = '700 16px "JetBrains Mono", monospace';
   const tw = ctx.measureText(tLabel).width + 32;
   roundRect(ctx, tx, avY + 114, tw, 36, 18);
@@ -594,7 +604,7 @@ function renderResult(d) {
   const pfpUrl = hiResPfp(d.profileImage);
   const rank = d.official ? null : rankMap.get(String(name).toLowerCase());
   const shareUrl = location.origin + '/?u=' + encodeURIComponent(name);
-  const shareText = '@' + name + ' scored ' + total + '/100 (' + (d.official ? 'Official Pyth' : tier(total)) + ') on Pyth Pulse — check your Pyth community scorecard:';
+  const shareText = '@' + name + ' scored ' + total + '/100 (' + (d.official ? 'Official Pyth' : resultTier(d)) + ') on Pyth Pulse — check your Pyth community scorecard:';
 
   // ---- Result Hero Card (Real X Profile Picture Only!) ----
   const bgLayer = pfpUrl
@@ -666,7 +676,7 @@ function renderResult(d) {
               h('a', { class: 'ph-handle', href: 'https://x.com/' + encodeURIComponent(name), target: '_blank', rel: 'noopener', text: hasDisplayName ? '@' + name : 'x.com/' + name }),
               d.official
                 ? h('span', { class: 'tier-badge official-label' }, h('img', { src: '/badges/official-pyth.svg', alt: '', width: '22', height: '22' }), 'Official Pyth')
-                : h('span', { class: 'tier-badge', text: tier(total) }),
+                : h('span', { class: 'tier-badge', text: resultTier(d) }),
               rank ? h('span', { class: 'rank-badge', text: 'RANK #' + rank }) : null
             ),
             d.at ? h('div', { class: 'ph-checked', text: timeAgo(d.at) }) : null
@@ -697,7 +707,7 @@ function renderResult(d) {
         h('span', { class: 'bv', text: val === null ? '—' : String(val) })
       ),
       h('div', { class: 'bar-track' }, fill),
-      h('div', { class: 'bar-desc', text: (k === 'Content quality' && d.qualityBasis === 'all') ? meta.desc + ' This account had no Pyth posts, so all recent posts were rated.' : meta.desc })
+      h('div', { class: 'bar-desc', text: (k === 'Content quality' && noPythPosts(d)) ? 'No Pyth posts found' : (k === 'Content quality' && !d.official && d.qualityBasis !== 'pyth' && (d.parts?.['Content quality'] ?? null) === null) ? 'A rating for this account\'s Pyth posts is not available yet.' : meta.desc })
     ));
     if (val !== null) {
       if (reduceMotion) fill.style.width = val + '%';
@@ -707,7 +717,7 @@ function renderResult(d) {
   const breakdownPanel = h('section', { class: 'panel' },
     h('div', { class: 'panel-head' }, h('h3', { text: 'Score Breakdown' }), h('small', { text: 'Weighted 0–100 pillars' })),
     bars,
-    h('p', { class: 'score-note', text: d.official ? 'Official Pyth accounts receive a Pulse score of 100. Every original post counts as a Pyth post.' : 'Your final Pulse score combines these pillars with your Pyth Contribution Score and applies a curve that rewards active Pyth contributors.' })
+    h('p', { class: 'score-note', text: d.official ? 'Official Pyth accounts receive a Pulse score of 100. Every original post counts as a Pyth post.' : 'Your final Pulse and Contribution scores depend on how many Pyth posts you have made. With no Pyth posts, both scores are 0.' })
   );
 
   // ---- Badges & Tips Panel ----
@@ -842,6 +852,7 @@ function renderResult(d) {
 
   $('#resultInner').replaceChildren(
     hero,
+    ...(noPythPosts(d) ? [h('div', { class: 'no-pyth-note', role: 'note', text: 'No Pyth posts found yet — post about Pyth to start building your Pulse.' })] : []),
     h('div', { class: 'result-grid' }, breakdownPanel, badgesPanel, insightsPanel, pythPostsPanel, topPostsPanel, histPanel)
   );
   $('#result').hidden = false;
