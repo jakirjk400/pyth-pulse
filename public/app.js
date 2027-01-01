@@ -270,6 +270,10 @@ function roundRect(ctx, x, y, w, h, r) {
   ctx.closePath();
 }
 
+// Community artwork used behind the downloadable card. Set ART_CREDIT to show a small credit line.
+const CARD_ART = '/pyth-community-card.webp?v=pulse11';
+const ART_CREDIT = ''; // e.g. 'Art: community'
+
 async function generateScoreCardBlob(d) {
   try { await document.fonts.ready; } catch {}
   const W = 1080, H = 1080;
@@ -277,9 +281,10 @@ async function generateScoreCardBlob(d) {
   c.width = W; c.height = H;
   const ctx = c.getContext('2d');
 
-  const [logoImg, pfpImg, ...loaded] = await Promise.all([
+  const [logoImg, pfpImg, artImg, ...loaded] = await Promise.all([
     loadImg('/pyth-logo.png'),
     d.profileImage ? loadImg('/api/pfp?u=' + encodeURIComponent(d.name)) : Promise.resolve(null),
+    loadImg(CARD_ART),
     ...Object.keys(BADGES).map(n => loadImg(badgeLogo(n, d)))
   ]);
   const badgeImgs = {};
@@ -293,35 +298,127 @@ async function generateScoreCardBlob(d) {
   ctx.fillStyle = bgGrad;
   ctx.fillRect(0, 0, W, H);
 
-  // Subtle blurred real X profile picture ambient wash at top
-  if (pfpImg) {
+  let blurredArt = null;
+  if (artImg) {
+    // Full-bleed community artwork, cover-cropped around the portal.
+    const iw = artImg.naturalWidth || artImg.width, ih = artImg.naturalHeight || artImg.height;
+    const scale = Math.max(W / iw, H / ih);
+    const dw = iw * scale, dh = ih * scale;
+    ctx.drawImage(artImg, (W - dw) / 2, (H - dh) / 2, dw, dh);
+
+    // Pre-render a blurred copy for the frosted glass panels.
+    blurredArt = document.createElement('canvas');
+    blurredArt.width = W; blurredArt.height = H;
+    const bc = blurredArt.getContext('2d');
+    bc.filter = 'blur(18px) saturate(1.25)';
+    bc.drawImage(c, -36, -36, W + 72, H + 72);
+    if (bc.filter === 'none') {
+      // Browsers without canvas filters: approximate the blur by downscaling and upscaling.
+      const small = document.createElement('canvas');
+      small.width = 54; small.height = 54;
+      const sc = small.getContext('2d');
+      sc.drawImage(c, 0, 0, 54, 54);
+      bc.imageSmoothingEnabled = true;
+      bc.drawImage(small, 0, 0, W, H);
+    }
+
+    const scrim = ctx.createLinearGradient(0, 0, 0, H);
+    scrim.addColorStop(0, 'rgba(18, 7, 38, 0.82)');
+    scrim.addColorStop(0.14, 'rgba(20, 8, 42, 0.60)');
+    scrim.addColorStop(0.27, 'rgba(22, 8, 46, 0.22)');
+    scrim.addColorStop(0.36, 'rgba(20, 8, 42, 0.32)');
+    scrim.addColorStop(0.68, 'rgba(18, 7, 38, 0.34)');
+    scrim.addColorStop(0.86, 'rgba(18, 7, 38, 0.42)');
+    scrim.addColorStop(1, 'rgba(14, 5, 30, 0.86)');
+    ctx.fillStyle = scrim; ctx.fillRect(0, 0, W, H);
+
+    // Darker behind the name and tier, fading smoothly towards the artwork on the right.
     ctx.save();
-    ctx.globalAlpha = 0.16;
-    ctx.filter = 'blur(48px)';
-    ctx.drawImage(pfpImg, -60, -80, W + 120, 620);
+    ctx.translate(380, 272);
+    ctx.scale(1, 0.36);
+    const nameScrim = ctx.createRadialGradient(0, 0, 80, 0, 0, 560);
+    nameScrim.addColorStop(0, 'rgba(16, 6, 34, 0.84)');
+    nameScrim.addColorStop(0.48, 'rgba(16, 6, 34, 0.72)');
+    nameScrim.addColorStop(0.75, 'rgba(16, 6, 34, 0.38)');
+    nameScrim.addColorStop(1, 'rgba(16, 6, 34, 0)');
+    ctx.fillStyle = nameScrim;
+    ctx.fillRect(-560, -560, 1120, 1120);
     ctx.restore();
+  } else {
+      // Subtle blurred real X profile picture ambient wash at top
+      if (pfpImg) {
+        ctx.save();
+        ctx.globalAlpha = 0.16;
+        ctx.filter = 'blur(48px)';
+        ctx.drawImage(pfpImg, -60, -80, W + 120, 620);
+        ctx.restore();
+      }
+
+      // Ambient purple & mint radial glows
+      const g1 = ctx.createRadialGradient(180, 160, 20, 180, 160, 480);
+      g1.addColorStop(0, 'rgba(147, 102, 249, 0.34)');
+      g1.addColorStop(1, 'rgba(147, 102, 249, 0)');
+      ctx.fillStyle = g1; ctx.fillRect(0, 0, W, H);
+
+      const g2 = ctx.createRadialGradient(920, 860, 20, 920, 860, 420);
+      g2.addColorStop(0, 'rgba(46, 232, 165, 0.2)');
+      g2.addColorStop(1, 'rgba(46, 232, 165, 0)');
+      ctx.fillStyle = g2; ctx.fillRect(0, 0, W, H);
+
+      // Subtle telemetry grid
+      ctx.strokeStyle = 'rgba(196, 176, 255, 0.05)';
+      ctx.lineWidth = 1;
+      for (let gx = 54; gx < W; gx += 72) { ctx.beginPath(); ctx.moveTo(gx, 0); ctx.lineTo(gx, H); ctx.stroke(); }
+      for (let gy = 54; gy < H; gy += 72) { ctx.beginPath(); ctx.moveTo(0, gy); ctx.lineTo(W, gy); ctx.stroke(); }
+
+}
+
+  // A soft shadow keeps text readable wherever the artwork is bright.
+  if (artImg) {
+    const fillText = ctx.fillText.bind(ctx);
+    ctx.fillText = (t, ...args) => {
+      ctx.save();
+      ctx.shadowColor = 'rgba(10, 3, 24, 0.9)';
+      ctx.shadowBlur = 7;
+      ctx.shadowOffsetY = 2;
+      fillText(t, ...args);
+      ctx.restore();
+    };
   }
 
-  // Ambient purple & mint radial glows
-  const g1 = ctx.createRadialGradient(180, 160, 20, 180, 160, 480);
-  g1.addColorStop(0, 'rgba(147, 102, 249, 0.34)');
-  g1.addColorStop(1, 'rgba(147, 102, 249, 0)');
-  ctx.fillStyle = g1; ctx.fillRect(0, 0, W, H);
-
-  const g2 = ctx.createRadialGradient(920, 860, 20, 920, 860, 420);
-  g2.addColorStop(0, 'rgba(46, 232, 165, 0.2)');
-  g2.addColorStop(1, 'rgba(46, 232, 165, 0)');
-  ctx.fillStyle = g2; ctx.fillRect(0, 0, W, H);
-
-  // Subtle telemetry grid
-  ctx.strokeStyle = 'rgba(196, 176, 255, 0.05)';
-  ctx.lineWidth = 1;
-  for (let gx = 54; gx < W; gx += 72) { ctx.beginPath(); ctx.moveTo(gx, 0); ctx.lineTo(gx, H); ctx.stroke(); }
-  for (let gy = 54; gy < H; gy += 72) { ctx.beginPath(); ctx.moveTo(0, gy); ctx.lineTo(W, gy); ctx.stroke(); }
+  const glassPanel = (x, y, w, h, r, fallbackFill) => {
+    ctx.save();
+    roundRect(ctx, x, y, w, h, r);
+    ctx.clip();
+    if (blurredArt) {
+      ctx.drawImage(blurredArt, x, y, w, h, x, y, w, h);
+      const glass = ctx.createLinearGradient(x, y, x + w, y + h);
+      glass.addColorStop(0, 'rgba(27, 13, 51, 0.76)');
+      glass.addColorStop(1, 'rgba(14, 8, 32, 0.70)');
+      ctx.fillStyle = glass;
+      ctx.fillRect(x, y, w, h);
+      const shine = ctx.createLinearGradient(0, y, 0, y + Math.min(h, 90));
+      shine.addColorStop(0, 'rgba(255, 255, 255, 0.10)');
+      shine.addColorStop(1, 'rgba(255, 255, 255, 0)');
+      ctx.fillStyle = shine;
+      ctx.fillRect(x, y, w, h);
+    } else {
+      ctx.fillStyle = fallbackFill;
+      ctx.fillRect(x, y, w, h);
+    }
+    ctx.restore();
+    roundRect(ctx, x, y, w, h, r);
+  };
 
   // Outer card frame
   roundRect(ctx, 36, 36, W - 72, H - 72, 34);
-  ctx.strokeStyle = 'rgba(196, 176, 255, 0.22)';
+  if (artImg) {
+    const frame = ctx.createLinearGradient(0, 0, W, H);
+    frame.addColorStop(0, 'rgba(229, 212, 255, 0.65)');
+    frame.addColorStop(0.5, 'rgba(196, 176, 255, 0.25)');
+    frame.addColorStop(1, 'rgba(133, 240, 205, 0.55)');
+    ctx.strokeStyle = frame;
+  } else ctx.strokeStyle = 'rgba(196, 176, 255, 0.22)';
   ctx.lineWidth = 2;
   ctx.stroke();
 
@@ -336,7 +433,7 @@ async function generateScoreCardBlob(d) {
   ctx.fillStyle = '#f7f5ff';
   ctx.font = '800 30px "Syne", sans-serif';
   ctx.fillText('PYTH PULSE', 148, 108);
-  ctx.fillStyle = '#c4b0ff';
+  ctx.fillStyle = artImg ? '#e4d8ff' : '#c4b0ff';
   ctx.font = '600 15px "JetBrains Mono", monospace';
   ctx.fillText('COMMUNITY X SCORECARD', 148, 130);
 
@@ -346,6 +443,7 @@ async function generateScoreCardBlob(d) {
   ctx.font = '700 17px "JetBrains Mono", monospace';
   const pw = ctx.measureText(pillText).width + 40;
   roundRect(ctx, W - 78 - pw, 82, pw, 44, 22);
+  if (artImg) { ctx.fillStyle = 'rgba(18, 8, 36, 0.72)'; ctx.fill(); }
   ctx.fillStyle = rank ? 'rgba(46, 232, 165, 0.16)' : 'rgba(147, 102, 249, 0.22)';
   ctx.fill();
   ctx.strokeStyle = rank ? 'rgba(46, 232, 165, 0.55)' : 'rgba(196, 176, 255, 0.45)';
@@ -389,7 +487,7 @@ async function generateScoreCardBlob(d) {
   ctx.font = '800 46px "Plus Jakarta Sans", sans-serif';
   ctx.fillText((hasDisp ? d.displayName.trim() : '@' + d.name).slice(0, 22), tx, avY + (hasDisp ? 52 : 68));
   if (hasDisp) {
-    ctx.fillStyle = '#c4b0ff';
+    ctx.fillStyle = artImg ? '#e4d8ff' : '#c4b0ff';
     ctx.font = '600 23px "JetBrains Mono", monospace';
     ctx.fillText('@' + d.name, tx, avY + 92);
   }
@@ -400,6 +498,7 @@ async function generateScoreCardBlob(d) {
   ctx.font = '700 16px "JetBrains Mono", monospace';
   const tw = ctx.measureText(tLabel).width + 32;
   roundRect(ctx, tx, avY + 114, tw, 36, 18);
+  if (artImg) { ctx.fillStyle = 'rgba(18, 8, 36, 0.78)'; ctx.fill(); }
   ctx.fillStyle = 'rgba(46, 232, 165, 0.16)';
   ctx.fill();
   ctx.strokeStyle = 'rgba(46, 232, 165, 0.5)';
@@ -411,9 +510,7 @@ async function generateScoreCardBlob(d) {
   }
 
   // 4. Centerpiece: Pulse Score Ring + 4 Pillar Bars
-  roundRect(ctx, 78, 386, W - 156, 336, 26);
-  ctx.fillStyle = 'rgba(19, 13, 36, 0.85)';
-  ctx.fill();
+  glassPanel(78, 386, W - 156, 336, 26, 'rgba(19, 13, 36, 0.85)');
   ctx.strokeStyle = 'rgba(196, 176, 255, 0.16)';
   ctx.lineWidth = 1.5;
   ctx.stroke();
@@ -434,7 +531,7 @@ async function generateScoreCardBlob(d) {
   ctx.fillStyle = '#ffffff';
   ctx.font = '800 86px "Plus Jakarta Sans", sans-serif';
   ctx.fillText(String(total), cx, cy + 22);
-  ctx.fillStyle = '#c4b0ff';
+  ctx.fillStyle = artImg ? '#e4d8ff' : '#c4b0ff';
   ctx.font = '700 18px "JetBrains Mono", monospace';
   ctx.fillText('PULSE SCORE', cx, cy + 56);
   ctx.textAlign = 'left';
@@ -449,7 +546,7 @@ async function generateScoreCardBlob(d) {
     const shown = meta.label || label;
     ctx.fillText(shown, bx, by);
     const lw = ctx.measureText(shown).width;
-    ctx.fillStyle = 'rgba(247,245,255,0.48)';
+    ctx.fillStyle = (artImg ? 'rgba(247,245,255,0.78)' : 'rgba(247,245,255,0.48)');
     ctx.font = '500 15px "JetBrains Mono", monospace';
     ctx.fillText(meta.w + '%', bx + Math.max(210, lw + 16), by);
     ctx.textAlign = 'right';
@@ -487,9 +584,7 @@ async function generateScoreCardBlob(d) {
   const sw = (W - 156 - 42) / 4;
   stats.forEach(([val, lbl], i) => {
     const sx = 78 + i * (sw + 14), sy = 736;
-    roundRect(ctx, sx, sy, sw, 88, 18);
-    ctx.fillStyle = 'rgba(19, 13, 36, 0.9)';
-    ctx.fill();
+    glassPanel(sx, sy, sw, 88, 18, 'rgba(19, 13, 36, 0.9)');
     ctx.strokeStyle = i === 0 ? 'rgba(46, 232, 165, 0.35)' : 'rgba(196, 176, 255, 0.16)';
     ctx.lineWidth = 1.5;
     ctx.stroke();
@@ -497,7 +592,7 @@ async function generateScoreCardBlob(d) {
     ctx.fillStyle = '#ffffff';
     ctx.font = '800 34px "Plus Jakarta Sans", sans-serif';
     ctx.fillText(val, sx + 20, sy + 43);
-    ctx.fillStyle = '#c4b0ff';
+    ctx.fillStyle = artImg ? '#e4d8ff' : '#c4b0ff';
     ctx.font = '600 13px "JetBrains Mono", monospace';
     ctx.fillText(lbl, sx + 20, sy + 69);
   });
@@ -506,15 +601,13 @@ async function generateScoreCardBlob(d) {
   {
     const earnedNames = earnedBadges(d);
     const ry = 836, rh = 100;
-    roundRect(ctx, 78, ry, W - 156, rh, 18);
-    ctx.fillStyle = 'rgba(19, 13, 36, 0.72)';
-    ctx.fill();
+    glassPanel(78, ry, W - 156, rh, 18, 'rgba(19, 13, 36, 0.72)');
     ctx.strokeStyle = 'rgba(196, 176, 255, 0.18)';
     ctx.lineWidth = 1.5;
     ctx.stroke();
     ctx.textBaseline = 'middle';
     ctx.textAlign = 'left';
-    ctx.fillStyle = '#c4b0ff';
+    ctx.fillStyle = artImg ? '#e4d8ff' : '#c4b0ff';
     ctx.font = '700 14px "JetBrains Mono", monospace';
     ctx.fillText('BADGES', 96, ry + 38);
     ctx.fillStyle = '#f7f5ff';
@@ -524,7 +617,7 @@ async function generateScoreCardBlob(d) {
     ctx.strokeStyle = 'rgba(196, 176, 255, 0.18)'; ctx.stroke();
 
     if (!earnedNames.length) {
-      ctx.fillStyle = 'rgba(247, 245, 255, 0.5)';
+      ctx.fillStyle = (artImg ? 'rgba(247, 245, 255, 0.86)' : 'rgba(247, 245, 255, 0.5)');
       ctx.font = '500 18px "Plus Jakarta Sans", sans-serif';
       ctx.fillText('No badges yet', 214, ry + rh / 2);
     } else {
@@ -565,7 +658,7 @@ async function generateScoreCardBlob(d) {
         ctx.fillStyle = '#2ee8a5';
         ctx.font = '700 22px "Plus Jakarta Sans", sans-serif';
         ctx.fillText('+' + more, right + 40, ry + 40);
-        ctx.fillStyle = '#c4b0ff';
+        ctx.fillStyle = artImg ? '#e4d8ff' : '#c4b0ff';
         ctx.font = '600 14px "Plus Jakarta Sans", sans-serif';
         ctx.fillText('more', right + 40, ry + 63);
         ctx.textAlign = 'left';
@@ -584,9 +677,13 @@ async function generateScoreCardBlob(d) {
   ctx.fillText('pyth-pulse.onrender.com', 78, 992);
 
   ctx.textAlign = 'right';
-  ctx.fillStyle = 'rgba(247, 245, 255, 0.56)';
+  ctx.fillStyle = (artImg ? 'rgba(247, 245, 255, 0.94)' : 'rgba(247, 245, 255, 0.56)');
   ctx.font = '500 16px "Plus Jakarta Sans", sans-serif';
   ctx.fillText('Community-made by @JACK__400 · Not affiliated with Pyth Network', W - 78, 992);
+  if (artImg && ART_CREDIT) {
+    ctx.font = '500 13px "Plus Jakarta Sans", sans-serif';
+    ctx.fillText(ART_CREDIT, W - 78, 1020);
+  }
   ctx.textAlign = 'left';
 
   return new Promise(resolve => c.toBlob(b => resolve(b), 'image/png'));

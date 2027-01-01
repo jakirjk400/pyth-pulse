@@ -813,3 +813,17 @@ button { font: inherit; color: inherit; }
 }
 
 .no-pyth-note { margin: 16px 0; padding: 16px 20px; border: 1px solid rgba(196, 176, 255, .35); border-radius: 14px; background: rgba(147, 102, 249, .12); color: #e6dafe; font-size: 14px; line-height: 1.5; }
+
+/* Subtle community artwork behind the result hero. */
+.profile-hero { isolation: isolate; }
+.profile-hero::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  pointer-events: none;
+  background: url('/pyth-community-card.webp?v=pulse11') center 40% / cover no-repeat;
+  opacity: .16;
+  -webkit-mask-image: linear-gradient(110deg, transparent 5%, #000 100%);
+  mask-image: linear-gradient(110deg, transparent 5%, #000 100%);
+}
