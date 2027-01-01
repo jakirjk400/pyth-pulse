@@ -28,10 +28,10 @@ const ICONS = {
 };
 
 const CATS = {
-  'Content quality': { w: 35, label: 'Pyth Content Quality', desc: "AI rating of only the account's Pyth posts for originality, accuracy and usefulness. No Pyth posts means a score of 0." },
-  'Engagement': { w: 25, desc: 'Likes, replies and reposts relative to views on recent posts, on a gentle curve.' },
-  'Reach': { w: 20, desc: "Average of two log-scaled measures: followers (10 or fewer = 0, 50,000+ = 100) and average views on the account's own recent posts (10 or fewer = 0, 10,000+ = 100)." },
-  'Pyth loyalty': { w: 20, label: 'Pyth Loyalty', desc: 'Based on all-time Pyth posts (50 = 80, 200+ = 100), with extra credit for recent posts about Pyth.' }
+  'Content quality': { w: 35, label: 'Pyth Content Quality', desc: "AI rating of your latest 20 Pyth posts for originality, insight, accuracy and usefulness to the Pyth community: 70% average score, 30% views-weighted average. Low-effort, gm, spam, pure shill and copy-paste posts score low. No Pyth posts means a score of 0." },
+  'Engagement': { w: 25, desc: 'Likes, replies and reposts relative to views, measured on all your Pyth posts, on a gentle curve.' },
+  'Reach': { w: 20, desc: "Average of two log-scaled measures: followers (10 or fewer = 0, 50,000+ = 100) and average views on all your Pyth posts (10 or fewer = 0, 10,000+ = 100)." },
+  'Pyth loyalty': { w: 20, label: 'Pyth Loyalty', desc: 'Based on all your Pyth posts: 70% all-time post count on a continuous log curve (1 = 11, 50 = 63, 243 = 88, 500+ = 100) and 30% the share of recent posts about Pyth.' }
 };
 
 const BADGES = {
@@ -717,7 +717,7 @@ function renderResult(d) {
   const breakdownPanel = h('section', { class: 'panel' },
     h('div', { class: 'panel-head' }, h('h3', { text: 'Score Breakdown' }), h('small', { text: 'Weighted 0–100 pillars' })),
     bars,
-    h('p', { class: 'score-note', text: d.official ? 'Official Pyth accounts receive a Pulse score of 100. Every original post counts as a Pyth post.' : 'Your final Pulse and Contribution scores depend on how many Pyth posts you have made. With no Pyth posts, both scores are 0.' })
+    h('p', { class: 'score-note', text: d.official ? 'Official Pyth accounts receive a Pulse score of 100. Every original post counts as a Pyth post.' : 'Your Pulse and Contribution scores are built from all your Pyth posts and their quality. Accounts with fewer than 5 Pyth posts get a reduced Pulse, and with no Pyth posts both scores are 0.' })
   );
 
   // ---- Badges & Tips Panel ----
@@ -853,6 +853,7 @@ function renderResult(d) {
   $('#resultInner').replaceChildren(
     hero,
     ...(noPythPosts(d) ? [h('div', { class: 'no-pyth-note', role: 'note', text: 'No Pyth posts found yet — post about Pyth to start building your Pulse.' })] : []),
+    ...(d.ratingPending && d.insights && d.insights.rating ? [h('div', { class: 'no-pyth-note rating-note', role: 'status', text: 'Rating your Pyth posts: ' + fmt(d.insights.rating.rated) + ' of ' + fmt(d.insights.rating.total) + ' rated so far. This score is partial and updates automatically as rating finishes.' })] : []),
     h('div', { class: 'result-grid' }, breakdownPanel, badgesPanel, insightsPanel, pythPostsPanel, topPostsPanel, histPanel)
   );
   $('#result').hidden = false;
