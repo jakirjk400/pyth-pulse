@@ -1,0 +1,10 @@
+{
+  "provider": "mantledb",
+  "base": "https://mantledb.sh",
+  "namespace": "pythpulse-bcd3019e2782370453b2",
+  "keyEnc": {
+    "iv": "HrbOlCeyb9HPOjtx",
+    "tag": "myY0vPPXhzdGJ6LLifR5sA==",
+    "data": "QycKWN9M79pxQBiDO/su1/YK9iByazGr+6grwG+2/TAJ66rvSmv6gr38MuNpTP5jRKWRBLG0yXt5EJg/1Pxksw=="
+  }
+}

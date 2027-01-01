@@ -1,0 +1,643 @@
+{
+ "savedAt": "2027-01-01T17:33:00+06:00",
+ "db": {
+  "pythnetwork": {
+   "at": 1798786868622,
+   "name": "PythNetwork",
+   "displayName": "Pyth Network 🔮",
+   "profileImage": "https://pbs.twimg.com/profile_images/2100962620899508224/o3EB4qKI_400x400.jpg",
+   "followers": 281131,
+   "posts": 19287,
+   "likes": 108,
+   "avgViews": 13551,
+   "parts": {
+    "Content quality": 71,
+    "Engagement": 54,
+    "Reach": 100,
+    "Pyth loyalty": 100
+   },
+   "total": 100,
+   "badges": [
+    "Official Pyth",
+    "Gold Pyth",
+    "Silver Pyth",
+    "Bronze Pyth",
+    "Viral",
+    "Spotlight",
+    "Hit Maker",
+    "Wide Reach",
+    "Educator",
+    "Pyth Loyalist"
+   ],
+   "history": [
+    {
+     "date": "2027-01-01",
+     "total": 100
+    }
+   ],
+   "qualityBasis": "pyth",
+   "scoring": {
+    "quality": 65,
+    "engagement": 39,
+    "recentShare": 1,
+    "recentCount": 14
+   },
+   "tips": [
+    "Provide sources for claims",
+    "Avoid future-dated statements"
+   ],
+   "top": [
+    {
+     "text": "Introducing Pyth for Individuals. You and your agent can now access Pyth market data.\n\nIndividual plans are live on the Pyth Terminal: Plus, Premium and Elite, every one with MCP.\n\nLaunch pricing starts at $25/month. https://t.co/9WeQNN6oLD",
+     "likes": 327,
+     "id": "2128129798400520355",
+     "views": 60351,
+     "reposts": 72,
+     "replies": 46,
+     "quotes": 36,
+     "createdAt": "2026-12-02T14:10:57.000Z"
+    },
+    {
+     "text": "100+ indices across five asset classes.\n\nA growing universe of markets, powered by Pyth. https://t.co/OW4fSmcrsP",
+     "likes": 207,
+     "id": "2135754709239804213",
+     "views": 14560,
+     "reposts": 35,
+     "replies": 25,
+     "quotes": 13,
+     "createdAt": "2026-12-23T15:09:37.000Z"
+    },
+    {
+     "text": "The SEC has rescinded Rule 611 of Reg NMS, the 2005 trade-through rule that forced every US stock order to the best displayed price across exchanges.\n\nIt's the biggest shift in US equity market structure in 20 years. The final rule cites @DouroLabs, a core contributor to Pyth 🧵 https://t.co/fgd4RFY9cM",
+     "likes": 200,
+     "id": "2134292685037220012",
+     "views": 46375,
+     "reposts": 51,
+     "replies": 20,
+     "quotes": 27,
+     "createdAt": "2026-12-19T14:20:04.000Z"
+    }
+   ],
+   "insights": {
+    "sampleSize": 14,
+    "pythPosts": 19287,
+    "pythShare": 100,
+    "avgViews": 13551,
+    "avgInteractions": 165.3,
+    "avgEngagementRate": 1.9,
+    "repliesInSample": 5,
+    "firstPostAt": "2026-12-02T14:10:57.000Z",
+    "lastPostAt": "2026-12-31T05:44:35.000Z",
+    "spanDays": 28.6,
+    "postsPerWeek": 3.4,
+    "topics": [],
+    "topReach": [
+     {
+      "text": "Introducing Pyth for Individuals. You and your agent can now access Pyth market data.\n\nIndividual plans are live on the Pyth Terminal: Plus, Premium and Elite, every one with MCP.\n\nLaunch pricing starts at $25/month. https://t.co/9WeQNN6oLD",
+      "likes": 327,
+      "id": "2128129798400520355",
+      "views": 60351,
+      "reposts": 72,
+      "replies": 46,
+      "quotes": 36,
+      "createdAt": "2026-12-02T14:10:57.000Z"
+     },
+     {
+      "text": "The SEC has rescinded Rule 611 of Reg NMS, the 2005 trade-through rule that forced every US stock order to the best displayed price across exchanges.\n\nIt's the biggest shift in US equity market structure in 20 years. The final rule cites @DouroLabs, a core contributor to Pyth 🧵 https://t.co/fgd4RFY9cM",
+      "likes": 200,
+      "id": "2134292685037220012",
+      "views": 46375,
+      "reposts": 51,
+      "replies": 20,
+      "quotes": 27,
+      "createdAt": "2026-12-19T14:20:04.000Z"
+     },
+     {
+      "text": "The SEC just repealed the biggest piece of US equity market structure since 2005.\n\nRule 611 is gone, while brokers' best execution obligations stay. Here is what the trade-through rule actually did and why FINRA's next step matters. https://t.co/c3s7KG9958",
+      "likes": 179,
+      "id": "2135040575032181103",
+      "views": 15676,
+      "reposts": 31,
+      "replies": 19,
+      "quotes": 21,
+      "createdAt": "2026-12-21T15:51:54.000Z"
+     },
+     {
+      "text": "100+ indices across five asset classes.\n\nA growing universe of markets, powered by Pyth. https://t.co/OW4fSmcrsP",
+      "likes": 207,
+      "id": "2135754709239804213",
+      "views": 14560,
+      "reposts": 35,
+      "replies": 25,
+      "quotes": 13,
+      "createdAt": "2026-12-23T15:09:37.000Z"
+     },
+     {
+      "text": "Across markets, borders and time zones.\n\nHappy holidays from Pyth ✨ https://t.co/2NZertMA6s",
+      "likes": 184,
+      "id": "2136461976293523719",
+      "views": 10706,
+      "reposts": 28,
+      "replies": 23,
+      "quotes": 6,
+      "createdAt": "2026-12-25T14:00:03.000Z"
+     }
+    ],
+    "topPyth": [
+     {
+      "text": "Introducing Pyth for Individuals. You and your agent can now access Pyth market data.\n\nIndividual plans are live on the Pyth Terminal: Plus, Premium and Elite, every one with MCP.\n\nLaunch pricing starts at $25/month. https://t.co/9WeQNN6oLD",
+      "likes": 327,
+      "id": "2128129798400520355",
+      "views": 60351,
+      "reposts": 72,
+      "replies": 46,
+      "quotes": 36,
+      "createdAt": "2026-12-02T14:10:57.000Z"
+     },
+     {
+      "text": "The SEC has rescinded Rule 611 of Reg NMS, the 2005 trade-through rule that forced every US stock order to the best displayed price across exchanges.\n\nIt's the biggest shift in US equity market structure in 20 years. The final rule cites @DouroLabs, a core contributor to Pyth 🧵 https://t.co/fgd4RFY9cM",
+      "likes": 200,
+      "id": "2134292685037220012",
+      "views": 46375,
+      "reposts": 51,
+      "replies": 20,
+      "quotes": 27,
+      "createdAt": "2026-12-19T14:20:04.000Z"
+     },
+     {
+      "text": "The SEC just repealed the biggest piece of US equity market structure since 2005.\n\nRule 611 is gone, while brokers' best execution obligations stay. Here is what the trade-through rule actually did and why FINRA's next step matters. https://t.co/c3s7KG9958",
+      "likes": 179,
+      "id": "2135040575032181103",
+      "views": 15676,
+      "reposts": 31,
+      "replies": 19,
+      "quotes": 21,
+      "createdAt": "2026-12-21T15:51:54.000Z"
+     },
+     {
+      "text": "100+ indices across five asset classes.\n\nA growing universe of markets, powered by Pyth. https://t.co/OW4fSmcrsP",
+      "likes": 207,
+      "id": "2135754709239804213",
+      "views": 14560,
+      "reposts": 35,
+      "replies": 25,
+      "quotes": 13,
+      "createdAt": "2026-12-23T15:09:37.000Z"
+     },
+     {
+      "text": "Across markets, borders and time zones.\n\nHappy holidays from Pyth ✨ https://t.co/2NZertMA6s",
+      "likes": 184,
+      "id": "2136461976293523719",
+      "views": 10706,
+      "reposts": 28,
+      "replies": 23,
+      "quotes": 6,
+      "createdAt": "2026-12-25T14:00:03.000Z"
+     }
+    ],
+    "rankedBy": "views",
+    "contribution": {
+     "score": 100,
+     "pythPosts": 19287,
+     "sampleSize": 14,
+     "impressions": 190163,
+     "avgImpressions": 13551,
+     "successful": 10,
+     "medianViews": 9302,
+     "parts": {
+      "share": 100,
+      "impressions": 100,
+      "successful": 100
+     },
+     "scope": "all",
+     "complete": true
+    },
+    "pythScope": "all",
+    "pythComplete": true,
+    "recentMetrics": true,
+    "searchPages": 0,
+    "totalPosts": 19287,
+    "pythFirstAt": "2026-12-02T14:10:57.000Z",
+    "pythLastAt": "2026-12-31T05:44:35.000Z",
+    "badgeStats": {
+     "maxViews": 60351,
+     "months": [
+      "2026-12"
+     ],
+     "first": "2026-12-02T14:10:57.000Z"
+    },
+    "recentShareCount": 14
+   },
+   "official": true,
+   "scoringVersion": 2,
+   "badgeTiers": {
+    "Spotlight": "Gold"
+   }
+  },
+  "agarwalfeeds": {
+   "at": 1798801806872,
+   "name": "Agarwalfeeds",
+   "displayName": "Agarwal",
+   "profileImage": "https://pbs.twimg.com/profile_images/2104568369236336640/EoWbeCG2_400x400.jpg",
+   "followers": 380,
+   "posts": 5763,
+   "likes": 27,
+   "avgViews": 490,
+   "parts": {
+    "Content quality": null,
+    "Engagement": 97,
+    "Reach": 21,
+    "Pyth loyalty": 26
+   },
+   "total": 28,
+   "badges": [
+    "Conversation Starter"
+   ],
+   "history": [
+    {
+     "date": "2027-01-01",
+     "total": 28
+    }
+   ],
+   "qualityBasis": "pending",
+   "scoring": {
+    "quality": null,
+    "historicalPending": false,
+    "engagement": 100,
+    "recentShare": 0.3333333333333333,
+    "recentCount": 9,
+    "pythEngagement": 95,
+    "pythAvgViews": 4,
+    "qualityAll": null
+   },
+   "tips": [],
+   "top": [
+    {
+     "text": "happy new year 2027 ✨ https://t.co/AocbaCwP2G",
+     "likes": 182,
+     "id": "2138877504798777669",
+     "views": 1489,
+     "reposts": 3,
+     "replies": 120,
+     "quotes": 0,
+     "createdAt": "2027-01-01T05:58:30.000Z"
+    },
+    {
+     "text": "Trade Hard \nTrain Harder\n@FogoChain built for the grind : in markets and in the gym .. https://t.co/CQtFlYStmM",
+     "likes": 96,
+     "id": "1974609437513150616",
+     "views": 4366,
+     "reposts": 1,
+     "replies": 12,
+     "quotes": 1,
+     "createdAt": "2025-10-04T22:55:51.000Z"
+    },
+    {
+     "text": "2026 \n\n- built a loooooot of legos\n- played board games like crazy\n- read like there is no tomorrow\n- watched gazillion documentaries\n- went to the gym consistently \n- took a lot of time to reflect on things\n- took a lot of time to appreciate what I have \n\nAnd most importantly \n\nSpent a lot of time with my family\n\nHere is to 2027 lads. May it bring more reasons to smile, love and dream \n\nCheers 🥂",
+     "likes": 44,
+     "id": "2138731212227145903",
+     "views": 757,
+     "reposts": 0,
+     "replies": 18,
+     "quotes": 0,
+     "createdAt": "2026-12-31T20:17:11.000Z"
+    }
+   ],
+   "insights": {
+    "sampleSize": 17,
+    "pythPosts": 3,
+    "pythShare": 33.3,
+    "avgViews": 490,
+    "avgInteractions": 40.2,
+    "avgEngagementRate": 6.8,
+    "repliesInSample": 7,
+    "firstPostAt": "2025-10-04T22:55:51.000Z",
+    "lastPostAt": "2027-01-01T11:09:42.000Z",
+    "spanDays": 453.5,
+    "postsPerWeek": 0.3,
+    "topics": [
+     {
+      "tag": "@pythnetwork",
+      "count": 3
+     }
+    ],
+    "topReach": [
+     {
+      "text": "Trade Hard \nTrain Harder\n@FogoChain built for the grind : in markets and in the gym .. https://t.co/CQtFlYStmM",
+      "likes": 96,
+      "id": "1974609437513150616",
+      "views": 4366,
+      "reposts": 1,
+      "replies": 12,
+      "quotes": 1,
+      "createdAt": "2025-10-04T22:55:51.000Z"
+     },
+     {
+      "text": "happy new year 2027 ✨ https://t.co/AocbaCwP2G",
+      "likes": 182,
+      "id": "2138877504798777669",
+      "views": 1489,
+      "reposts": 3,
+      "replies": 120,
+      "quotes": 0,
+      "createdAt": "2027-01-01T05:58:30.000Z"
+     },
+     {
+      "text": "If you want clarity about yourself in 2027...\n\ngo to your GPT and paste this and just see what gpt has for you..\n\nTrust me you'll love this 100%\n\n-... .- ... . -.. / --- -. / . ...- . .-. -.-- - .... .. -. --. / -.-- --- ..- / -.- -. --- .-- / .- -... --- ..- - / -- . / .-. --- .- ... - / .- -. -.. / -.. --- -. .----. - / .... --- .-.. -.. / -... .- -.-. -.- / ... .- -.-- / .. - / .. -. / .- -. / .. -. -.. .. .- / ... .-.. .- --. / .--- ..- ... - / .-.. .. -.- . / - .... .. ... --..-- / -... ..- - / .- -.. -.. / .-- .- -.-- / -- --- .-. . / .. -. -.. .. .- -. / ... .-- . .- .-. / .-- --- .-. -.. ...",
+      "likes": 19,
+      "id": "2138268318775804134",
+      "views": 1259,
+      "reposts": 0,
+      "replies": 13,
+      "quotes": 3,
+      "createdAt": "2026-12-30T13:37:48.000Z"
+     },
+     {
+      "text": "2026 \n\n- built a loooooot of legos\n- played board games like crazy\n- read like there is no tomorrow\n- watched gazillion documentaries\n- went to the gym consistently \n- took a lot of time to reflect on things\n- took a lot of time to appreciate what I have \n\nAnd most importantly \n\nSpent a lot of time with my family\n\nHere is to 2027 lads. May it bring more reasons to smile, love and dream \n\nCheers 🥂",
+      "likes": 44,
+      "id": "2138731212227145903",
+      "views": 757,
+      "reposts": 0,
+      "replies": 18,
+      "quotes": 0,
+      "createdAt": "2026-12-31T20:17:11.000Z"
+     },
+     {
+      "text": "2027\n\n- more art content\n- more Data Sucks content\n- finish building my house\n- more kids\n- take @PythNetwork individual sub tiers stratospheric\n- make @PythNetwork community even greater\n- Pilates 3 times per week\n- Weights 4 times per week\n- Walk before screens every morning\n\nits gonna be an absolute banger.",
+      "likes": 24,
+      "id": "2138772447298294111",
+      "views": 662,
+      "reposts": 1,
+      "replies": 12,
+      "quotes": 0,
+      "createdAt": "2026-12-31T23:01:02.000Z"
+     }
+    ],
+    "topPyth": [
+     {
+      "text": "@CHOPPAtheSHARK @PythNetwork choppa kids cricket team in progress 🫰\nabsolute banger",
+      "likes": 1,
+      "id": "2138943780963405922",
+      "views": 7,
+      "reposts": 0,
+      "replies": 0,
+      "quotes": 0,
+      "createdAt": "2027-01-01T10:21:51.000Z"
+     },
+     {
+      "text": "@AetherTed @PythNetwork @KiritoDotSol kudos and u will slay sis",
+      "likes": 0,
+      "id": "2138955753197297845",
+      "views": 3,
+      "reposts": 0,
+      "replies": 0,
+      "quotes": 0,
+      "createdAt": "2027-01-01T11:09:26.000Z"
+     },
+     {
+      "text": "@StanovAndrew @PythNetwork thank you mersault",
+      "likes": 0,
+      "id": "2138944328613634176",
+      "views": 3,
+      "reposts": 0,
+      "replies": 0,
+      "quotes": 0,
+      "createdAt": "2027-01-01T10:24:02.000Z"
+     }
+    ],
+    "rankedBy": "views",
+    "contribution": {
+     "score": 19,
+     "pythPosts": 3,
+     "sampleSize": 5763,
+     "impressions": 13,
+     "avgImpressions": 4,
+     "successful": 0,
+     "medianViews": 121,
+     "parts": {
+      "share": 22,
+      "impressions": 24,
+      "successful": 0,
+      "quality": null
+     },
+     "scope": "all",
+     "complete": false
+    },
+    "badgeStats": {
+     "maxViews": 7,
+     "months": [
+      "2027-01"
+     ],
+     "first": "2027-01-01T10:21:51.000Z"
+    },
+    "pythScope": "all",
+    "pythComplete": false,
+    "searchPages": 0,
+    "totalPosts": 5763,
+    "pythFirstAt": "2027-01-01T10:21:51.000Z",
+    "pythLastAt": "2027-01-01T11:09:26.000Z",
+    "rating": {
+     "rated": 0,
+     "total": 3,
+     "complete": false,
+     "sample": 20,
+     "posts": []
+    },
+    "recentShareCount": 9
+   },
+   "official": false,
+   "scoringVersion": 4,
+   "badgeTiers": {},
+   "refreshAt": 1798803015633
+  },
+  "_iambluey_": {
+   "name": "_iambluey_",
+   "total": 78,
+   "official": false,
+   "leaderboardOnly": true,
+   "refreshAt": 1,
+   "at": 0,
+   "insights": {
+    "pythScope": "all",
+    "pythPosts": 45,
+    "pythComplete": false,
+    "contribution": {
+     "score": 78,
+     "pythPosts": 45,
+     "sampleSize": 2746,
+     "impressions": 15896,
+     "successful": 26,
+     "scope": "all"
+    },
+    "rating": {
+     "rated": 0,
+     "total": 20,
+     "complete": false,
+     "sample": 20,
+     "posts": []
+    }
+   }
+  },
+  "investor3daniel": {
+   "name": "Investor3Daniel",
+   "total": 9,
+   "official": false,
+   "leaderboardOnly": true,
+   "refreshAt": 1,
+   "at": 0,
+   "insights": {
+    "pythScope": "all",
+    "pythPosts": 1,
+    "pythComplete": false,
+    "contribution": {
+     "score": 43,
+     "pythPosts": 1,
+     "sampleSize": 44046,
+     "impressions": 67856,
+     "successful": 1,
+     "scope": "all"
+    },
+    "rating": {
+     "rated": 0,
+     "total": 1,
+     "complete": false,
+     "sample": 20,
+     "posts": []
+    }
+   }
+  },
+  "jaybrass10": {
+   "name": "JayBrass10",
+   "total": 9,
+   "official": false,
+   "leaderboardOnly": true,
+   "refreshAt": 1,
+   "at": 0,
+   "insights": {
+    "pythScope": "all",
+    "pythPosts": 1,
+    "pythComplete": false,
+    "contribution": {
+     "score": 12,
+     "pythPosts": 1,
+     "sampleSize": 36901,
+     "impressions": 7,
+     "successful": 0,
+     "scope": "all"
+    },
+    "rating": {
+     "rated": 0,
+     "total": 1,
+     "complete": false,
+     "sample": 20,
+     "posts": []
+    }
+   }
+  },
+  "smartcoded": {
+   "name": "smartcoded",
+   "total": 0,
+   "official": false,
+   "leaderboardOnly": true,
+   "refreshAt": 1,
+   "at": 0,
+   "insights": {
+    "pythScope": "all",
+    "pythPosts": 0,
+    "pythComplete": true,
+    "contribution": {
+     "score": 0,
+     "pythPosts": 0,
+     "sampleSize": 68322,
+     "impressions": 0,
+     "successful": 0,
+     "scope": "all"
+    },
+    "rating": {
+     "rated": 0,
+     "total": 0,
+     "complete": true
+    }
+   }
+  },
+  "delightpro_": {
+   "name": "Delightpro_",
+   "total": 0,
+   "official": false,
+   "leaderboardOnly": true,
+   "refreshAt": 1,
+   "at": 0,
+   "insights": {
+    "pythScope": "all",
+    "pythPosts": 0,
+    "pythComplete": true,
+    "contribution": {
+     "score": 0,
+     "pythPosts": 0,
+     "sampleSize": 71829,
+     "impressions": 0,
+     "successful": 0,
+     "scope": "all"
+    },
+    "rating": {
+     "rated": 0,
+     "total": 0,
+     "complete": true
+    }
+   }
+  },
+  "bemma_1": {
+   "name": "Bemma_1",
+   "total": 0,
+   "official": false,
+   "leaderboardOnly": true,
+   "refreshAt": 1,
+   "at": 0,
+   "insights": {
+    "pythScope": "all",
+    "pythPosts": 0,
+    "pythComplete": true,
+    "contribution": {
+     "score": 0,
+     "pythPosts": 0,
+     "sampleSize": 37579,
+     "impressions": 0,
+     "successful": 0,
+     "scope": "all"
+    },
+    "rating": {
+     "rated": 0,
+     "total": 0,
+     "complete": true
+    }
+   }
+  },
+  "slaezverox": {
+   "name": "SlaezVerox",
+   "total": 0,
+   "official": false,
+   "leaderboardOnly": true,
+   "refreshAt": 1,
+   "at": 0,
+   "insights": {
+    "pythScope": "all",
+    "pythPosts": 0,
+    "pythComplete": true,
+    "contribution": {
+     "score": 0,
+     "pythPosts": 0,
+     "sampleSize": 1934,
+     "impressions": 0,
+     "successful": 0,
+     "scope": "all"
+    },
+    "rating": {
+     "rated": 0,
+     "total": 0,
+     "complete": true
+    }
+   }
+  }
+ },
+ "archives": {}
+}

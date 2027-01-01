@@ -1,5 +1,5 @@
 // Pyth Pulse: Node 20+, no packages. Run: node --env-file=.env server.js
-const http = require('http'), fs = require('fs'), path = require('path');
+const http = require('http'), fs = require('fs'), path = require('path'), crypto = require('crypto'), zlib = require('zlib');
 const { WEIR_API_KEY, GROQ_API_KEY, PORT = 3000, GROQ_MODEL = 'openai/gpt-oss-20b' } = process.env;
 const WEIR_BASE = process.env.WEIR_BASE || 'https://api.weirapp.io'; // override only for local mock tests
 const DB = 'data.json', DAY = 864e5;
@@ -450,7 +450,7 @@ const PARTIAL_CACHE_MS = Number(process.env.PARTIAL_CACHE_MS) || 15 * 60e3;
 const searches = new Map(); // handle -> unfinished search progress (memory only)
 const analysing = new Map();
 const sleep = ms => new Promise(r => setTimeout(r, ms));
-const saveDb = () => fs.writeFileSync(DB, JSON.stringify(db));
+const saveDb = () => { fs.writeFileSync(DB, JSON.stringify(db)); schedulePersist(); };
 
 function isFull(e) {
   const i = e && e.insights;
@@ -695,6 +695,7 @@ if (fs.existsSync(ARCHIVE_DB)) {
 function saveArchives() {
   fs.writeFileSync(ARCHIVE_DB + '.tmp', JSON.stringify(Object.fromEntries(archives)));
   fs.renameSync(ARCHIVE_DB + '.tmp', ARCHIVE_DB);
+  schedulePersist();
 }
 
 function createSearch(name, candidate, timeline) {
@@ -1089,12 +1090,19 @@ async function handlePfp(req, res, url, send) {
   }
 }
 
+// Committed fallback so the leaderboard is never empty after a restart, even if remote storage is unreachable.
+try {
+  const lbSeed = JSON.parse(fs.readFileSync(path.join(__dirname, 'leaderboard-seed.json'), 'utf8'));
+  for (const [key, e] of Object.entries(lbSeed.db || {})) if (!db[key]) db[key] = structuredClone(e);
+  for (const [key, a] of Object.entries(lbSeed.archives || {})) if (!archives.has(key)) archives.set(key, a);
+} catch (e) { console.error('leaderboard seed: ' + e.message); }
+
 if (WEIR_API_KEY) {
   for (const [key, archive] of archives) {
     if (!db[key] && archive.profile) {
-      db[key] = { ...structuredClone(archive.profile), refreshAt: 1 };
-    } else if (archive.profile && db[key] && !isFull(db[key])) {
-      db[key] = { ...structuredClone(archive.profile), refreshAt: 1 };
+      db[key] = restoredProfile(archive.profile);
+    } else if (archive.profile && db[key] && entryRank(db[key]) < entryRank(archive.profile)) {
+      db[key] = restoredProfile(archive.profile);
     }
   }
 }
@@ -1114,6 +1122,152 @@ for (const key of Object.keys(db)) {
   if (GROQ_API_KEY && ratingIncomplete(key)) db[key].ratingPending = true;
 }
 
+// ---- Durable storage (MantleDB, free key-value store) so restarts/redeploys keep the leaderboard and caches ----
+const PERSIST_ENABLED = process.env.PERSIST_REMOTE === '1' || (process.env.PERSIST_REMOTE !== '0' && process.env.RENDER === 'true');
+const persistCfg = (() => { try { return JSON.parse(fs.readFileSync(path.join(__dirname, 'persist-config.json'), 'utf8')); } catch { return null; } })();
+function persistKey() {
+  if (process.env.PERSIST_KEY) return process.env.PERSIST_KEY;
+  if (!persistCfg || !persistCfg.keyEnc || !WEIR_API_KEY) return null;
+  try {
+    const k = crypto.createHash('sha256').update('pyth-pulse-persist:' + WEIR_API_KEY).digest();
+    const d = crypto.createDecipheriv('aes-256-gcm', k, Buffer.from(persistCfg.keyEnc.iv, 'base64'));
+    d.setAuthTag(Buffer.from(persistCfg.keyEnc.tag, 'base64'));
+    return Buffer.concat([d.update(Buffer.from(persistCfg.keyEnc.data, 'base64')), d.final()]).toString('utf8');
+  } catch { return null; }
+}
+const PERSIST_KEY = persistKey();
+const persistOn = () => PERSIST_ENABLED && !!persistCfg && !!PERSIST_KEY;
+const CHUNK = 60000;
+async function persistFetch(method, p, body) {
+  const r = await fetch(persistCfg.base + p, {
+    method, headers: { 'X-Mantle-Key': PERSIST_KEY, 'Content-Type': 'application/json' },
+    body: body === undefined ? undefined : JSON.stringify(body), signal: AbortSignal.timeout(20000)
+  });
+  if (r.status === 404) return null;
+  if (!r.ok) throw new Error('persist ' + method + ' ' + p + ' ' + r.status);
+  return r.json();
+}
+const nsPath = p => '/v2/' + persistCfg.namespace + '/' + p;
+async function persistRead() {
+  const meta = await persistFetch('GET', nsPath('meta'));
+  if (!meta || !meta.chunks) return null;
+  let b64 = '';
+  for (let i = 0; i < meta.chunks; i++) {
+    const part = await persistFetch('GET', nsPath('chunk-' + i));
+    if (!part || typeof part.d !== 'string') throw new Error('persist chunk missing');
+    b64 += part.d;
+  }
+  const buf = Buffer.from(b64, 'base64');
+  if (meta.sha256 && crypto.createHash('sha256').update(buf).digest('hex') !== meta.sha256) throw new Error('persist checksum mismatch');
+  return JSON.parse(zlib.gunzipSync(buf).toString('utf8'));
+}
+async function persistWrite(snapshot) {
+  const buf = zlib.gzipSync(Buffer.from(JSON.stringify(snapshot)));
+  const b64 = buf.toString('base64');
+  const chunks = [];
+  for (let i = 0; i < b64.length; i += CHUNK) chunks.push(b64.slice(i, i + CHUNK));
+  for (let i = 0; i < chunks.length; i++) await persistFetch('POST', nsPath('chunk-' + i), { d: chunks[i] });
+  await persistFetch('POST', nsPath('meta'), { chunks: chunks.length, sha256: crypto.createHash('sha256').update(buf).digest('hex'), savedAt: snapshot.savedAt });
+}
+
+// Restored complete results keep their own timestamp (served from cache for 24h, no credits).
+// Partial results are marked for a refresh so background counting can continue.
+function restoredProfile(p) {
+  const c = structuredClone(p);
+  if (isFull(c) && !c.leaderboardOnly) delete c.refreshAt; else c.refreshAt = 1;
+  return c;
+}
+function entryRank(e) {
+  if (!e) return -1;
+  if (e.leaderboardOnly) return 0;
+  return isFull(e) ? 2 : 1;
+}
+// Pick the better of two saved results for the same account; never let a weaker one replace a better one.
+function betterEntry(a, b) {
+  if (!a) return b; if (!b) return a;
+  const ra = entryRank(a), rb = entryRank(b);
+  if (ra !== rb) return ra > rb ? a : b;
+  if (ra === 1 && pythCount(a) !== pythCount(b)) return pythCount(a) > pythCount(b) ? a : b;
+  return (Number(b.at) || 0) > (Number(a.at) || 0) ? b : a;
+}
+function mergeArchive(a, b) {
+  if (!a) return b; if (!b) return a;
+  const ap = Array.isArray(a.posts) ? a.posts.length : 0, bp = Array.isArray(b.posts) ? b.posts.length : 0;
+  const base = structuredClone(bp > ap ? b : a), other = bp > ap ? a : b;
+  base.ratings = { ...(other.ratings || {}), ...(base.ratings || {}) };
+  if (a.profile || b.profile) base.profile = betterEntry(a.profile, b.profile);
+  if (!base.since && other.since) base.since = other.since;
+  return base;
+}
+function mergeSnapshot(snap) {
+  if (!snap || typeof snap !== 'object') return;
+  for (const [key, a] of Object.entries(snap.archives || {})) {
+    if (!a || typeof a !== 'object') continue;
+    archives.set(key, mergeArchive(archives.get(key), a));
+  }
+  for (const [key, e] of Object.entries(snap.db || {})) {
+    if (!e || typeof e !== 'object' || !e.name) continue;
+    db[key] = betterEntry(db[key], e);
+  }
+}
+function currentSnapshot() {
+  return { v: 1, savedAt: new Date().toISOString(), db: structuredClone(db), archives: Object.fromEntries(archives) };
+}
+
+let persistTimer = null, persistBusy = false, persistAgain = false, persistLoaded = !persistOn(), lastPersistHash = '';
+function schedulePersist() {
+  if (!persistOn() || !persistLoaded) return;
+  clearTimeout(persistTimer);
+  persistTimer = setTimeout(() => { flushPersist().catch(e => console.error('persist write: ' + e.message)); }, 4000);
+}
+async function flushPersist() {
+  if (!persistOn() || !persistLoaded) return;
+  if (persistBusy) { persistAgain = true; return; }
+  persistBusy = true;
+  try {
+    // Re-read remote first and merge, so this instance never drops entries saved by an earlier instance.
+    try { mergeSnapshot(await persistRead()); } catch (e) { console.error('persist reread: ' + e.message); return; }
+    const snap = currentSnapshot();
+    const hash = crypto.createHash('sha256').update(JSON.stringify({ db: snap.db, archives: snap.archives })).digest('hex');
+    if (hash !== lastPersistHash) {
+      await persistWrite(snap);
+      lastPersistHash = hash;
+    }
+  } finally {
+    persistBusy = false;
+    if (persistAgain) { persistAgain = false; schedulePersist(); }
+  }
+}
+function restoreProfilesFromArchives() {
+  if (!WEIR_API_KEY) return;
+  for (const [key, archive] of archives) {
+    if (!archive || !archive.profile) continue;
+    if (!db[key] || entryRank(db[key]) < entryRank(archive.profile)) db[key] = restoredProfile(archive.profile);
+  }
+  for (const key of Object.keys(db)) db[key] = migrateEntry(db[key]);
+}
+async function loadPersisted() {
+  if (!persistOn()) return;
+  for (let attempt = 0; attempt < 3; attempt++) {
+    try {
+      const snap = await persistRead();
+      mergeSnapshot(snap);
+      persistLoaded = true;
+      console.log('persist: loaded ' + (snap ? Object.keys(snap.db || {}).length + ' saved results' : 'nothing yet'));
+      return;
+    } catch (e) {
+      console.error('persist read: ' + e.message);
+      await sleep(2000);
+    }
+  }
+  // Could not read remote storage: keep serving seed data, but do not overwrite remote with it.
+}
+for (const sig of ['SIGTERM', 'SIGINT']) process.on(sig, () => {
+  clearTimeout(persistTimer);
+  flushPersist().catch(() => {}).finally(() => process.exit(0));
+  setTimeout(() => process.exit(0), 8000).unref();
+});
+
 // Rate saved Pyth posts that have no cached rating yet (no Weir calls). Runs in the background.
 if (GROQ_API_KEY) {
   for (const key of archives.keys()) {
@@ -1124,7 +1278,7 @@ if (GROQ_API_KEY) {
 const hits = new Map();
 setInterval(() => hits.clear(), 3600e3);
 
-http.createServer(async (req, res) => {
+const server = http.createServer(async (req, res) => {
   const url = new URL(req.url, 'http://x');
   const send = (code, data, type = 'application/json') => {
     res.writeHead(code, { 'Content-Type': type + '; charset=utf-8', 'Cache-Control': 'no-store' });
@@ -1168,4 +1322,8 @@ http.createServer(async (req, res) => {
   }
   if ((req.method === 'GET' || req.method === 'HEAD') && !url.pathname.startsWith('/api/') && serveStatic(url.pathname, res)) return;
   send(404, { error: 'Not found' });
-}).listen(PORT, () => console.log('http://localhost:' + PORT));
+});
+loadPersisted().catch(e => console.error('persist: ' + e.message)).finally(() => {
+  restoreProfilesFromArchives();
+  server.listen(PORT, () => { console.log('http://localhost:' + PORT); schedulePersist(); });
+});
