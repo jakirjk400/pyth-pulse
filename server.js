@@ -259,6 +259,19 @@ function withSearchLock(fn) {
   return run;
 }
 
+// Completed histories let later checks fetch only newer posts.
+const SEED_FILE = path.join(__dirname, 'pyth-history-seed.json');
+const ARCHIVE_DB = 'pyth-archives.json';
+const seed = fs.existsSync(SEED_FILE) ? JSON.parse(fs.readFileSync(SEED_FILE, 'utf8')) : {};
+const archives = new Map(Object.entries(seed));
+if (fs.existsSync(ARCHIVE_DB)) {
+  for (const [key, value] of Object.entries(JSON.parse(fs.readFileSync(ARCHIVE_DB, 'utf8')))) archives.set(key, value);
+}
+function saveArchives() {
+  fs.writeFileSync(ARCHIVE_DB + '.tmp', JSON.stringify(Object.fromEntries(archives)));
+  fs.renameSync(ARCHIVE_DB + '.tmp', ARCHIVE_DB);
+}
+
 function createSearch(name, candidate, timeline) {
   const key = name.toLowerCase();
   const st = {
@@ -266,8 +279,14 @@ function createSearch(name, candidate, timeline) {
     query: 'from:' + (candidate.name || name) + ' (pyth OR $PYTH OR @PythNetwork OR #pyth)',
     seen: new Map(), timeline, candidate: structuredClone(candidate),
     tweetsCount: candidate.posts || 0,
-    cursor: null, pages: 0, complete: false, capped: false, done: false, error: null
+    cursor: null, pages: 0, complete: false, capped: false, done: false, error: null,
+    startedAt: new Date(Date.now()).toISOString(), since: null
   };
+  const archive = archives.get(key);
+  if (archive && archive.since) {
+    st.since = archive.since;
+    for (const t of archive.posts || []) st.seen.set(String(t.id_str || t.id), structuredClone(t));
+  }
   // Keep the original search handle spelling/value.
   if (candidate.name && candidate.name.toLowerCase() !== key) {
     st.name = name;
@@ -291,6 +310,7 @@ async function searchPage(st, background) {
       return { ok: false, error: Object.assign(new Error('Weir search cooling down'), { status: 429 }) };
     }
     const body = { query: st.query, limit: 100, sort: 'latest' };
+    if (st.since) body.since = st.since;
     if (st.cursor) body.cursor = st.cursor;
     try {
       const res = await weir('/v1/x/search', body);
@@ -299,10 +319,10 @@ async function searchPage(st, background) {
         const id = t.id_str;
         if (!id) continue;
         const author = t.user && t.user.username;
-        if (author && author.toLowerCase() !== st.name.toLowerCase()) continue;
+        if (author && !ownAuthor(t, st)) continue;
         if (t.retweeted_status || /^RT @/.test(t.full_text)) continue;
         if (!PYTH_RE.test(t.full_text)) continue;
-        if (!seenHas(st, id)) st.seen.set(id, t);
+        st.seen.set(id, t);
       }
       st.pages++;
       st.cursor = (res.meta && res.meta.nextCursor) || null;
@@ -393,21 +413,41 @@ function enqueueSearch(st) {
   }
 }
 
+function ownAuthor(t, st) {
+  const author = t.user && (t.user.username || t.user.screen_name);
+  if (!author) return true;
+  return [st.key, st.name, st.candidate && st.candidate.name]
+    .filter(Boolean).some(n => String(n).toLowerCase() === String(author).toLowerCase());
+}
 function searchPosts(st) {
   const all = new Map(st.seen);
   for (const t of st.timeline) {
     const id = String(t.id_str || t.id || '');
-    if (id && !t.retweeted_status && PYTH_RE.test(t.full_text || '') && !all.has(id)) all.set(id, t);
+    if (id && !t.retweeted_status && !/^RT @/.test(t.full_text || '') && PYTH_RE.test(t.full_text || '') && ownAuthor(t, st)) {
+      const previous = all.get(id);
+      if (!previous || (reachOf(t) !== null && reachOf(t) >= (reachOf(previous) || 0))) {
+        if (st.since || !previous) all.set(id, t);
+      }
+    }
   }
   return [...all.values()];
 }
 
 function publishSearch(st, stopped = false) {
+  if (st.complete && !st.archived) {
+    archives.set(st.key, { since: st.startedAt, posts: searchPosts(st) });
+    st.archived = 'pending';
+  }
   const entry = structuredClone(st.candidate);
   applyAllTimePyth(entry, st.timeline, st.tweetsCount, st);
   if (st.done) entry.at = Date.now();
   const pending = !st.done && !stopped;
   const result = storeResult(st.key, entry, pending);
+  if (st.archived === 'pending') {
+    archives.get(st.key).profile = structuredClone(result);
+    saveArchives();
+    st.archived = true;
+  }
   if (st.done && searches.get(st.key) === st) searches.delete(st.key);
   if (pending) enqueueSearch(st);
   return result;
@@ -619,6 +659,16 @@ async function handlePfp(req, res, url, send) {
     return res.end(req.method === 'HEAD' ? undefined : img.buf);
   } catch {
     return send(404, { error: 'Profile image unavailable' });
+  }
+}
+
+if (WEIR_API_KEY) {
+  for (const [key, archive] of archives) {
+    if (!db[key] && archive.profile) {
+      db[key] = { ...structuredClone(archive.profile), refreshAt: 1 };
+    } else if (archive.profile && db[key] && !isFull(db[key])) {
+      db[key] = { ...structuredClone(archive.profile), refreshAt: 1 };
+    }
   }
 }
 

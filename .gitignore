@@ -1,3 +1,5 @@
 .env
 data.json
 avatars/
+pyth-archives.json
+pyth-archives.json.tmp
