@@ -140,6 +140,7 @@ function noPythPosts(d) {
   return n !== undefined && n !== null && Number(n) === 0;
 }
 function resultTier(d) {
+  if (d.historyPending) return 'Pending';
   return noPythPosts(d) ? 'Not started' : tier(Number(d.total) || 0);
 }
 function timeAgo(ts) {
@@ -1052,7 +1053,7 @@ async function loadBoard() {
           h('span', { class: 'lb-name' }, '@' + u.name, h('small', { class: 'lb-pulse', text: pending ? 'Calculating' : ('Contribution ' + (u.contribution === null || u.contribution === undefined ? '—' : u.contribution)) }))
         ),
         h('span', { class: 'lb-metrics' },
-          cell(u.pythPosts, u.partial ? 'Partial count' : (u.scope === 'all' ? 'All-time Pyth' : 'Recent Pyth')),
+          u.foundSoFar ? h('span', { class: 'lb-num' }, h('span', { class: 'lb-lbl', text: 'Found so far' }), fmt(u.foundSoFar) + '+') : cell(u.pythPosts, u.partial ? 'Partial count' : (u.scope === 'all' ? 'All-time Pyth' : 'Recent Pyth')),
           cell(u.impressions, u.official && !u.team ? 'Recent Views' : 'Impressions'),
           cell(u.successful, 'Successful')
         ),

@@ -1200,7 +1200,10 @@ for (const key of Object.keys(db)) {
 // Verified histories collected offline from X full-archive search, applied equally to every listed account.
 // Used because Weir search can stop early and can miss replies. No Weir credits are spent here.
 const VERIFIED_FILE = path.join(__dirname, 'verified-histories.json');
-const verifiedHistories = (() => { try { return JSON.parse(fs.readFileSync(VERIFIED_FILE, 'utf8')).accounts || {}; } catch { return {}; } })();
+const verifiedFile = (() => { try { return JSON.parse(fs.readFileSync(VERIFIED_FILE, 'utf8')); } catch { return {}; } })();
+const verifiedHistories = verifiedFile.accounts || {};
+const partialHistories = verifiedFile.partial || {};
+const partialHistory = name => isPinned(String(name || '').toLowerCase()) ? null : partialHistories[String(name || '').toLowerCase()] || null;
 function postKey(t) { return String(t.id_str || t.id || ''); }
 function applyVerifiedHistories() {
   for (const [key, v] of Object.entries(verifiedHistories)) {
@@ -1249,6 +1252,13 @@ function applyVerifiedHistories() {
     const prevC = ins.contribution || {};
     ins.contribution = { ...prevC, pythPosts: posts.length, impressions, successful, scope: 'all', complete: true };
     if (e.scoring && e.scoring.recentShare === undefined) e.scoring.recentShare = 0;
+    if (v.collectedAt && prev.verifiedCollectedAt !== v.collectedAt) {
+      // Fresh X data: serve it from cache instead of immediately paying for another lookup.
+      e.at = Date.parse(v.collectedAt) || Date.now();
+      delete e.refreshAt;
+      delete e.updating;
+      archives.get(key).verifiedCollectedAt = v.collectedAt;
+    }
     applyAllPythMetrics(e);
     db[key] = finalizeScore(e);
     archives.get(key).profile = structuredClone(db[key]);
@@ -1258,6 +1268,7 @@ function applyVerifiedHistories() {
 
 function entryPending(e) {
   if (!e || isPinned(e.name)) return false;
+  if (partialHistory(e.name)) return true;
   if (e.leaderboardOnly || e.total === null || e.total === undefined) return true;
   const i = e.insights || {};
   // Weir search can miss replies even when it finishes, so only X-verified histories are ranked.
@@ -1458,6 +1469,8 @@ const server = http.createServer(async (req, res) => {
       const partial = !!(u.insights && (u.insights.pythScope === 'recent' || (u.insights.pythComplete === false && !u.insights.pythLimitReached)));
       const base = c ? { rating: u.insights.rating || null, name: u.name, official: isOfficial(u.name), ...(isTeam(u.name) ? { team: true } : {}), total: u.total, contribution: c.score, pythPosts: c.pythPosts, sampleSize: c.sampleSize, impressions: c.impressions, successful: c.successful, scope: c.scope || (u.insights && u.insights.pythScope) || 'recent' }
         : { name: u.name, total: u.total ?? null, contribution: null };
+      const known = partialHistory(u.name);
+      if (known) return { ...base, pending: true, partial: true, pythPosts: Math.max(Number(base.pythPosts) || 0, known.found), foundSoFar: Math.max(Number(base.pythPosts) || 0, known.found) };
       return { ...base, pending, partial };
     });
     const byPulse = (a, b) => {
@@ -1491,6 +1504,15 @@ const server = http.createServer(async (req, res) => {
       // A leaderboard-only placeholder has no scorecard data; never show it as a result.
       if (prof && prof.leaderboardOnly) return send(502, { error: 'X lookup service is temporarily out of credits or rate-limited. Please try again later.' });
       const pic = profileImageOf(prof);
+      const known = prof && partialHistory(prof.name || name);
+      if (known && prof.insights) {
+        const insights = structuredClone(prof.insights);
+        const found = Math.max(Number(insights.pythPosts) || 0, known.found);
+        insights.pythPosts = found;
+        insights.pythComplete = false;
+        if (insights.contribution) { insights.contribution.pythPosts = found; insights.contribution.complete = false; }
+        return send(200, { ...prof, insights, historyPending: true, profileImage: pic });
+      }
       return send(200, { ...prof, profileImage: pic });
     } catch (e) {
       return send(502, { error: e.message });
